@@ -51,17 +51,11 @@ Do not paste a client secret anywhere. Google may warn that the app is unverifie
 
 - NextMark reads the calendars that are ticked in Google Calendar (7 days back, 60 ahead) and adds new events to your main one. Edit or delete events in Google Calendar.
 - Google sign-in lasts about an hour. After that, tap **Refresh**. Saved events stay visible offline.
-- Samsung Calendar events appear only if they are saved to your Google account.
 - Without this setup, **Add event** still opens a filled-in Google Calendar page.
 
 ## Productivity score
 Out of 100 for the day: tasks due 50, habits 30, activity minutes 20 (full marks at 30 minutes). If there are no tasks or no habits that day, the remaining parts are scaled up. Tap the score for the last 7 days. Deleting a task also removes it from past scores.
 
-## Using Samsung Calendar
-Samsung Calendar has no connection a web app can use directly. Two ways to work with it:
-
-- **Two-way through Google (recommended):** add your Google account to the phone, show that calendar in Samsung Calendar, and save new events to it. Then connect Google Calendar as above. Events kept only under "My calendar" or your Samsung account are not visible to NextMark.
-- **Add only, no setup:** in NextMark choose **Add event > Save for Samsung Calendar (file)**, open the file and pick Samsung Calendar.
 
 ## Task status
 Not started, On track, In progress (no due date), Behind, Overdue, Finished. Tap **Start**, then **Update** to set how far you are (or tick the steps). "Behind" means the time left is shorter than the work left, or your progress trails the share of time already used.
@@ -85,7 +79,7 @@ Replace **all** files on your site with the new ones, including the new `fonts` 
 
 ## 5. Your data
 - Saved automatically in IndexedDB.
-- Phone and computer sync only after you set up section 7. Without it, move data with **Settings > Back up everything** and **Restore from backup**.
+- Phone and computer sync only when you sign in (section 7). Without it, move data with **Settings > Back up everything** and **Restore from backup**.
 - Before this version first changes your data, it keeps an untouched copy (**Settings > Download the automatic safety copy**). It also keeps one before each restore.
 - Clearing browser or site data erases it. Back up now and then.
 - Changing to a different web address starts empty, so back up first.
@@ -95,22 +89,33 @@ Activities longer than your time, above your energy, in the wrong place, or mark
 
 Goal matching uses words in the goal's name and description plus its category, so clear names work best ("Learn graphic design").
 
-## 7. Sync between phone and computer (optional, free)
-This uses a hidden app folder in **your own** Google Drive. There is no NextMark server and no paid service. Both devices must open the **same web address**.
+## 7. Sync between phone and computer
+Sync uses your Firebase project (free Spark plan). The settings are in `js/config.js`.
 
-1. Put the app online (section 1).
-2. At https://console.cloud.google.com/ create a project (or reuse your calendar project).
-3. Enable the **Google Drive API**.
-4. In **Google Auth Platform**: fill in Branding, choose **External**, and add your Gmail under **Audience > Test users**.
-5. Under **Clients** create a **Web application** client. Add your site's origin (for example `https://YOURNAME.github.io`) under **Authorized JavaScript origins**.
-6. On the device that already has your data: **⋯ > Sync devices**, paste the client ID, **Save**, **Turn on sync**, choose your Google account.
-7. Do step 6 on the other device with the same account.
+Needed once in the Firebase console:
+1. **Authentication > Sign-in method:** enable **Google**.
+2. **Authentication > Settings > Authorized domains:** add `sarahhaffar99-prog.github.io`.
+3. **Firestore:** create the database, then publish these rules:
 
-- It syncs when you open the app, about 20 seconds after a change, when you come back online, and when you tap **Sync now**.
-- Google sign-in lasts about an hour. After that, tap **Sync now**. Changes are saved on the device meanwhile. It is not instant, live sync.
-- If both devices change the same item, the most recently used device wins. If both rewrite one note, both versions are kept.
-- Synced: tasks, notes, habits, goals, XP, quests, achievements, focus and activity history, reminders, widgets, settings, imported calendar files, plan, and trackers. Not synced: a running timer, notification permission, and Google Calendar events (connect the calendar on each device).
-- The sign-in and Drive steps were tested with a stand-in for Google, **not against a real Google account**. Back up before turning it on.
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == userId;
+    }
+  }
+}
+```
+
+Then on each device open **⋯ > Sync devices** and sign in with the same Google account.
+
+- Changes upload a few seconds after you make them, and arrive on your other open devices.
+- Offline changes are saved on the device and sent later.
+- Not synced: a running timer, notification permission, and Google Calendar events.
+- **Delete my cloud data** removes the synced copy and the sign-in account.
+- Sync was tested with a stand-in for Firebase, **not against the real service**. Back up before turning it on.
 
 ## 8. Changing the app later
 Upload the changed files **and** raise `VERSION` in `sw.js` (for example `donext-v17`). Close and reopen the app twice to get the update. Your data is kept.

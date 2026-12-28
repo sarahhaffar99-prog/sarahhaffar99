@@ -1,11 +1,32 @@
-// Sync between your devices through your own Google Drive (a hidden app folder). No NextMark server.
+// Sync between your devices through Firebase: sign in once with Google and changes follow you.
 // Everything is merged on the device: local first, so it works offline.
-const DSCOPE='https://www.googleapis.com/auth/drive.appdata', DFILE='donext-sync.json';
-const dstore={ get(){ try{return JSON.parse(localStorage.getItem('donext-dtoken'));}catch{return null;} }, set(v){ try{ v?localStorage.setItem('donext-dtoken',JSON.stringify(v)):localStorage.removeItem('donext-dtoken'); }catch{} } };
-const dtoken = () => { const x=dstore.get(); return x&&x.exp>Date.now()+30000?x.t:null; };
-let syncState={busy:false,error:''}, syncInfo=null, syncTimer=null;   // syncInfo: {on,at,base,ver,conflicts,dirty}
-const loadSyncInfo = async () => { syncInfo=await DB.get('sync') || {on:false,at:0,base:null,ver:'',conflicts:[],dirty:false}; };
+// Cloud layout: users/{uid}/data/main = {at,ver,lineage,n}; users/{uid}/data/c0..c(n-1) = the data as text.
+const CHUNK=200000;   // characters per document, safely under Firestore's 1 MiB limit
+let syncState={busy:false,error:''}, syncInfo=null, syncTimer=null;   // syncInfo: {on,backend,uid,at,base,ver,conflicts}
+let fb=null, fbLoading=null, fbUser=null, fbWatch=null, remoteVer=null, syncAgain=false;
+const freshSync = () => ({on:false,backend:'fb',uid:'',at:0,base:null,ver:'',conflicts:[]});
+const loadSyncInfo = async () => { const x=await DB.get('sync'); syncInfo=x&&x.backend==='fb'?x:freshSync(); };
 const saveSyncInfo = () => DB.set(syncInfo,'sync');
+
+// The library ships with the app and is only loaded when sync is used.
+function loadFirebase() {
+  if (fb) return Promise.resolve(fb);
+  const add=n=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=`js/vendor/firebase-${n}-compat.js`; s.onload=res; s.onerror=()=>{s.remove(); rej(new Error('load'));}; document.head.append(s); });
+  return fbLoading ||= add('app').then(()=>add('auth')).then(()=>add('firestore')).then(async()=>{
+    const app=firebase.apps.length?firebase.app():firebase.initializeApp(FIREBASE_CONFIG);
+    const auth=app.auth(), db=app.firestore();
+    await new Promise(res=>{ const stop=auth.onAuthStateChanged(u=>{ fbUser=u; stop(); res(); }); });
+    auth.onAuthStateChanged(u=>{ fbUser=u; if(!u) stopWatch(); refreshSync(); });
+    return fb={auth,db};
+  }).catch(e=>{ fbLoading=null; throw e; });
+}
+const dataCol = () => fb.db.collection('users').doc(fbUser.uid).collection('data');
+function stopWatch() { fbWatch?.(); fbWatch=null; remoteVer=null; }
+// Hear about changes from your other devices as they happen.
+function watchCloud() {
+  if (fbWatch || !fbUser || !syncInfo?.on) return;
+  fbWatch=dataCol().doc('main').onSnapshot(s=>{ if(s.metadata.fromCache) return; remoteVer=s.data()?.ver||''; if(remoteVer!==syncInfo.ver) syncNow(false); }, ()=>{ fbWatch=null; });
+}
 
 // The part of the state that travels. Device-only things (timer, permissions, Google events) stay put.
 function syncPart(s) {
@@ -56,99 +77,142 @@ function mergeList(base,mine,theirs,ctx,path) {
   return [...new Map(out.map(x=>[idOf(x),x])).values()];
 }
 
-async function dfetch(url, opts={}) {
-  const r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+dtoken(),...opts.headers}});
-  if (r.status===401) { dstore.set(null); throw new Error('signin'); }
-  if (!r.ok) { const j=await r.json().catch(()=>({})); throw new Error(j.error?.message||'Google Drive error '+r.status); }
-  return r;
-}
-const driveList = async () => (await (await dfetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=createdTime&fields=files(id,version)&q='+encodeURIComponent(`name='${DFILE}'`))).json()).files||[];
-const driveRead = async id => (await dfetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json();
-async function driveWrite(id, doc) {
-  if (id) return dfetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)});
-  const b='donext'+uid(), body=`--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({name:DFILE,parents:['appDataFolder']})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(doc)}\r\n--${b}--`;
-  return dfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+const readCloud = () => fb.db.runTransaction(async t=>{
+  const meta=(await t.get(dataCol().doc('main'))).data(); if(!meta) return null;
+  if (meta.deleted) return meta;
+  let text='';
+  for (let i=0;i<meta.n;i++) text+=(await t.get(dataCol().doc('c'+i))).data()?.text||'';
+  return {...meta,state:JSON.parse(text)};
+});
+// Writes only if the cloud copy is still the one that was merged; otherwise the caller merges again.
+function writeCloud(seen, ver, lineage, state) {
+  const text=JSON.stringify(state), parts=[];
+  for (let i=0;i<text.length;) { let end=Math.min(i+CHUNK,text.length); const c=text.charCodeAt(end-1); if(c>=0xD800&&c<=0xDBFF&&end<text.length) end--; parts.push(text.slice(i,end)); i=end; }
+  return fb.db.runTransaction(async t=>{
+    const now=(await t.get(dataCol().doc('main'))).data();
+    if (now?.deleted || (now?.ver||'')!==seen) return false;
+    parts.forEach((p,i)=>t.set(dataCol().doc('c'+i),{text:p}));
+    for (let i=parts.length;i<(now?.n||0);i++) t.delete(dataCol().doc('c'+i));
+    t.set(dataCol().doc('main'),{app:'donext',at:Date.now(),ver,lineage,n:parts.length});
+    return true;
+  });
 }
 const emptyDevice = () => !S.tasks.length&&!S.habits.length&&!S.goals.length&&!S.notes.length&&!S.history.length;
 async function syncNow(announce) {
-  if (syncState.busy || !syncInfo?.on) return;
+  if (!syncInfo?.on) return;
+  if (syncState.busy) { syncAgain=true; return; }
   if (!navigator.onLine) { if(announce) toast('You are offline. Changes will sync later.'); return refreshSync(); }
-  if (!dtoken()) { if(announce) signInSync(); return refreshSync(); }
-  syncState={busy:true,error:''}; refreshSync(); flushNotes();
+  syncState={busy:true,error:''}; refreshSync();
   try {
-    const files=await driveList(), docs=[];
-    for (const file of files) docs.push({...await driveRead(file.id),_id:file.id});
-    if (docs.some(d=>d.app!=='donext'||!d.state)) throw new Error('The sync file in Drive is not readable.');
-    // Merge synchronously from here so nothing typed during the download is lost.
-    const conflicts=new Set(); let mine=syncPart(S), merged=mine;
-    docs.forEach((d,i)=>{
-      // Only trust our base if this cloud copy descends from it. Otherwise combine both and delete nothing.
-      const trusted=i===0&&syncInfo.base&&d.lineage?.includes(syncInfo.ver);
-      // With no shared history, compare against factory defaults: an untouched setting never beats a chosen one.
-      const base=trusted?syncInfo.base:syncPart(DEFAULTS());
-      const theirs=syncPart(cleanState(d.state));
-      merged=merge(base,merged,theirs,{conflicts,preferMine:(trusted||!emptyDevice())&&(S.meta.changedAt||0)>(d.at||0)});
-    });
-    const next=cleanState({...S,...merged,settings:{...S.settings,...merged.settings},cal:{...S.cal,...merged.cal}});
-    next.meta=S.meta; next.timer=S.timer; next.shown=S.shown;
-    const changedHere=!same(syncPart(next),mine); S=next;
-    // through the save queue, so an older pending save cannot overwrite the merge
-    if (changedHere) { const snap=JSON.parse(JSON.stringify(S)); await (saving=saving.then(()=>DB.set(snap))); channel?.postMessage('saved'); }
-    const upload=syncPart(S), main=docs[0];
-    if (!main || docs.length>1 || !same(upload,syncPart(cleanState(main.state)))) {
-      const ver=uid(), doc={app:'donext',at:Date.now(),ver,lineage:[...(main?.lineage||[]).slice(-100),ver],state:upload};
-      await driveWrite(main?._id,doc);
-      for (const extra of docs.slice(1)) await dfetch('https://www.googleapis.com/drive/v3/files/'+extra._id,{method:'DELETE'});
-      syncInfo.ver=ver;
-    } else syncInfo.ver=main.ver;
-    syncInfo.base=upload; syncInfo.at=Date.now();
-    if (conflicts.size) syncInfo.conflicts=[{at:Date.now(),items:[...conflicts].slice(0,20)},...syncInfo.conflicts].slice(0,5);
-    await saveSyncInfo();
-    if (changedHere) { applyTheme(); syncAutoReminders(); if (!$('#sheet') && !document.activeElement?.matches('input,textarea,select')) render(); }
+    await loadFirebase();
+    if (!fbUser || fbUser.uid!==syncInfo.uid) { if(announce) toast('Please sign in again.'); return; }
+    watchCloud(); flushNotes();
+    // Nothing new on either side: no need to download.
+    if (!announce && remoteVer!==null && remoteVer===syncInfo.ver && syncInfo.base && same(syncPart(S),syncInfo.base)) return;
+    let done=false;
+    for (let attempt=0; attempt<3 && !done; attempt++) {
+      const cloud=await readCloud();
+      // Another device asked for the cloud copy to be erased: stop here, never upload it again.
+      if (cloud?.deleted) { await signOutSync(); render(); toast('Sync is off: the cloud data was deleted.'); return; }
+      // Merge synchronously from here so nothing typed during the download is lost.
+      const conflicts=new Set(), mine=syncPart(S); let merged=mine;
+      if (cloud) {
+        // Only trust our base if this cloud copy descends from it. Otherwise combine both and delete nothing.
+        const trusted=syncInfo.base&&cloud.lineage?.includes(syncInfo.ver);
+        // With no shared history, compare against factory defaults: an untouched setting never beats a chosen one.
+        const base=trusted?syncInfo.base:syncPart(DEFAULTS());
+        merged=merge(base,mine,syncPart(cleanState(cloud.state)),{conflicts,preferMine:(trusted||!emptyDevice())&&(S.meta.changedAt||0)>(cloud.at||0)});
+      }
+      const next=cleanState({...S,...merged,settings:{...S.settings,...merged.settings},cal:{...S.cal,...merged.cal}});
+      next.meta=S.meta; next.timer=S.timer; next.shown=S.shown;
+      const changedHere=!same(syncPart(next),mine); S=next;
+      // through the save queue, so an older pending save cannot overwrite the merge
+      if (changedHere) { const snap=JSON.parse(JSON.stringify(S)); await (saving=saving.then(()=>DB.set(snap))); channel?.postMessage('saved'); applyTheme(); syncAutoReminders(); if (!$('#sheet') && !document.activeElement?.matches('input,textarea,select')) render(); }
+      const upload=syncPart(S); let ver=cloud?.ver||'';
+      if (!cloud || !same(upload,syncPart(cleanState(cloud.state)))) {
+        const fresh=uid();
+        if (!await writeCloud(ver, fresh, [...(cloud?.lineage||[]).slice(-100),fresh], upload)) continue;
+        ver=fresh;
+      }
+      syncInfo.ver=remoteVer=ver; syncInfo.base=upload; syncInfo.at=Date.now();
+      if (conflicts.size) syncInfo.conflicts=[{at:Date.now(),items:[...conflicts].slice(0,20)},...syncInfo.conflicts].slice(0,5);
+      await saveSyncInfo(); done=true;
+    }
+    if (!done) throw new Error('Your other device is saving at the same time. Try again in a moment.');
     if (announce) toast('Synced');
-  } catch(e) { syncState.error=e.message==='signin'?'':e.message==='Failed to fetch'?'Could not reach Google.':e.message; if(announce) toast(syncState.error||'Tap Sync now to sign in again.'); }
-  finally { syncState.busy=false; refreshSync(); }
+  } catch(e) { syncState.error=syncError(e); if(announce) toast(syncState.error); }
+  finally { syncState.busy=false; refreshSync(); if(syncAgain){ syncAgain=false; noteChange(); } }
 }
+function syncError(e) {
+  if (e.code==='permission-denied') return 'The database refused access. Its security rules need to be published.';
+  if (e.code==='resource-exhausted') return 'The free daily limit is used up. Sync will work again tomorrow.';
+  if (e.code==='unavailable' || e.message==='load') return 'Could not reach the sync service.';
+  if (e.code==='not-found') return 'The sync database has not been created yet.';
+  return e.message||'Sync failed.';
+}
+function popupError(e) {
+  return e.code==='auth/popup-blocked'?'Your browser blocked the sign-in window.':
+    e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'?'Sign-in was not completed.':
+    e.code==='auth/unauthorized-domain'?'This web address is not allowed to sign in yet.':
+    e.code==='auth/network-request-failed'?'Sign-in needs internet.':'Sign-in failed: '+(e.code||e.message);
+}
+const google_ = () => { const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'}); return p; };
 // Must run directly from a tap, or the Google pop-up is blocked.
 function signInSync() {
-  if (!googleId()) return toast('Paste your Google client ID first.');
-  if (!self.google?.accounts?.oauth2) { loadGis().then(()=>toast('Ready. Tap once more.')).catch(()=>toast('Google sign-in needs internet.')); return; }
-  google.accounts.oauth2.initTokenClient({client_id:googleId(),scope:DSCOPE,
-    callback:async r=>{ if(r.error) return toast('Google sign-in failed: '+r.error);
-      if (!google.accounts.oauth2.hasGrantedAllScopes(r,DSCOPE)) return toast('Drive access was not allowed, so nothing can sync.');
-      dstore.set({t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000}); syncInfo.on=true; await saveSyncInfo(); syncNow(true); },
-    error_callback:e=>toast(e.type==='popup_failed_to_open'?'Your browser blocked the sign-in window.':'Sign-in was not completed.')}).requestAccessToken();
+  if (!fb) { loadFirebase().then(()=>toast('Ready. Tap once more.')).catch(()=>toast('Sign-in needs internet.')); return; }
+  fb.auth.signInWithPopup(google_()).then(async r=>{
+    fbUser=r.user; stopWatch();
+    if (syncInfo.uid!==r.user.uid) syncInfo={...freshSync(),uid:r.user.uid};
+    syncInfo.on=true; await saveSyncInfo(); render(); syncNow(true);
+  }).catch(e=>toast(popupError(e)));
 }
-// Called after every save: upload a little later, if signed in.
+// Removes the cloud copy and the sign-in account. What is on this device stays.
+async function deleteCloud() {
+  const meta=(await dataCol().doc('main').get({source:'server'})).data(), batch=fb.db.batch();
+  for (let i=0;i<(meta?.n||0);i++) batch.delete(dataCol().doc('c'+i));
+  batch.set(dataCol().doc('main'),{app:'donext',deleted:true,ver:uid(),at:Date.now()});   // empty marker so other devices stop
+  await batch.commit();
+  await fbUser.delete();
+}
+function askDeleteCloud() {
+  sheet('Delete your cloud data?','<p>This erases your synced copy and your sign-in account. Data on this device stays. Google will ask you to sign in once more to confirm.</p><div class="row"><button class="btn ghost" data-a="close">Cancel</button><button class="btn danger" id="yes">Delete</button></div>',
+    el=>$('#yes',el).onclick=()=>fbUser.reauthenticateWithPopup(google_()).then(async()=>{
+      syncInfo.on=false; clearTimeout(syncTimer); stopWatch(); await deleteCloud();
+      syncInfo=freshSync(); await saveSyncInfo(); closeSheet(()=>{ render(); toast('Cloud data deleted'); });
+    }).catch(async e=>{ syncInfo.on=true; toast(e.code?.startsWith('auth/')?popupError(e):syncError(e)); }));
+}
+// Called after every save: upload a few seconds later.
 function noteChange() {
   if (!syncInfo?.on) return;
-  clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(false),20000);
+  clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(false),5000);
 }
+const signedOut = () => fb && (!fbUser || fbUser.uid!==syncInfo.uid);
 function syncStatus() {
   if (!syncInfo?.on) return 'Off. Your data is only on this device.';
   if (syncState.busy) return 'Syncing…';
   if (!navigator.onLine) return 'Offline. Changes are saved here and will sync later.';
-  if (!dtoken()) return 'Signed out (Google sign-in lasts about an hour). Tap Sync now.';
+  if (signedOut()) return 'Signed out. Sign in again to keep syncing.';
   if (syncState.error) return 'Problem: '+syncState.error;
   return !syncInfo.base||!same(syncPart(S),syncInfo.base)?'Changes waiting to upload.':'Up to date.';
 }
 function refreshSync() { const a=$('#syncstat'), b=$('#synclast'); if(a) a.textContent=syncStatus(); if(b) b.textContent=syncInfo?.at?'Last synced: '+fmtWhen(syncInfo.at):'Never synced'; }
 function viewSync() {
-  if (googleId()) loadGis().catch(()=>{});
+  loadFirebase().then(refreshSync).catch(()=>{});
   const on=syncInfo?.on, c=syncInfo?.conflicts?.[0];
   return `<div class="card"><h3>Sync status</h3><p id="syncstat">${esc(syncStatus())}</p><p class="muted" id="synclast">${syncInfo?.at?'Last synced: '+fmtWhen(syncInfo.at):'Never synced'}</p>
-    ${googleId()?`<button class="btn primary wide" data-a="sync-now">${on?'Sync now':APP_GOOGLE_CLIENT_ID?'Sign in with Google to sync':'Turn on sync'}</button>`:''}
-    ${on?'<button class="btn wide" data-a="sync-off">Turn off on this device</button>':''}
+    ${on&&!signedOut()?'<button class="btn primary wide" data-a="sync-now">Sync now</button>':'<button class="btn primary wide" data-a="sync-signin">Sign in with Google to sync</button>'}
+    ${on?'<button class="btn wide" data-a="sync-off">Sign out on this device</button><button class="btn wide" data-a="sync-delete">Delete my cloud data</button>':''}
     ${c?`<p class="muted">Both devices changed the same thing on ${fmtWhen(c.at)} (${esc(c.items.join(', '))}). The most recent device was kept. Notes keep both versions.</p>`:''}</div>
-  ${APP_GOOGLE_CLIENT_ID?'':`<div class="card"><h3>Set up (optional)</h3><p class="muted">NextMark works fully without sync.</p><details ${S.cal.clientId?'open':''}><summary>Advanced setup, on a computer</summary><ol class="steps"><li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> and create a project (or use your calendar one).</li>
-    <li>Search for <b>Google Drive API</b> and tap <b>Enable</b>.</li><li>In <b>Google Auth Platform</b>, fill in Branding, choose <b>External</b>, and add your Gmail as a test user.</li>
-    <li>Under <b>Clients</b>, create a <b>Web application</b> client. Under <b>Authorized JavaScript origins</b> add exactly: <code>${esc(location.origin)}</code></li>
-    <li>Paste the client ID below on <b>each</b> device, then tap Turn on sync and use the same Google account.</li></ol>
-    ${f.text('cid','Client ID',S.cal.clientId,'placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false"')}<button class="btn wide" data-a="cal-save">Save client ID</button>
-    <p class="muted">Never paste a client secret. NextMark only gets its own hidden folder in your Drive, not your other files. Turn sync on first on the device that already has your data.</p></details></div>`}`;
+  <div class="card"><h3>How it works</h3><p class="muted">Sign in with the same Google account on your phone and computer. Your tasks, habits, goals, notes and progress are then copied to NextMark's online database (Google Firebase), where only your account can read them.</p><p><a href="privacy.html">Privacy policy</a></p></div>`;
+}
+async function signOutSync() {
+  clearTimeout(syncTimer); stopWatch(); syncInfo=freshSync(); await saveSyncInfo();
+  try { await loadFirebase(); await fb.auth.signOut(); } catch {}
 }
 const SYNC_ACTIONS={
-  'sync-now':()=>{ if(!syncInfo.on||!dtoken()) return signInSync(); syncNow(true); },
-  'sync-off':()=>confirmSheet('Turn off sync here?','Data stays on this device and in your Drive.','Turn off',async()=>{ dstore.set(null); syncInfo={on:false,at:0,base:null,ver:'',conflicts:[],dirty:false}; await saveSyncInfo(); render(); })
+  'sync-signin':()=>signInSync(),
+  'sync-now':()=>syncNow(true),
+  'sync-off':()=>confirmSheet('Sign out here?','Data stays on this device and in the cloud.','Sign out',async()=>{ await signOutSync(); render(); }),
+  'sync-delete':()=>{ if(!fb) return loadFirebase().then(()=>toast('Ready. Tap once more.')).catch(()=>toast('This needs internet.')); if(signedOut()) return toast('Sign in first.'); askDeleteCloud(); }
 };
 addEventListener('online',()=>syncNow(false)); addEventListener('offline',refreshSync);

@@ -1,4 +1,4 @@
-// Calendar files (.ics): import from Samsung, Google or Outlook, and export everything with a date.
+// Calendar files (.ics): export of dated items, plus removal of previously imported events.
 const icsText = v => String(v||'').replace(/\\n/gi,'\n').replace(/\\([,;\\])/g,'$1').trim();
 // Wall-clock time in a named zone, turned into a real moment. Unknown zones are read as local time.
 function zoned(y,mo,d,h,mi,zone) {
@@ -100,9 +100,5 @@ function exportAllICS() {
 }
 function calendarFilesCard() {
   const n=S.cal.imported.length;
-  return `<div class="card"><h3>Samsung Calendar and other files</h3><p class="muted">Files are a one-time copy, not live sync. Changes made later on either side don’t carry over until you import or export again.</p>
-    <label class="btn wide">Import a calendar file (.ics)<input type="file" id="icsin" accept=".ics,text/calendar" hidden></label>
-    <button class="btn wide" data-a="ics-export">Export tasks and events (.ics)</button>
-    ${n?`<p class="muted">${n} imported ${n===1?'entry':'entries'}.</p><button class="link" data-a="ics-clear">Remove imported events</button>`:''}
-    <details><summary>How to use it on your Galaxy</summary><ol class="steps"><li><b>Samsung Calendar to NextMark:</b> if your version offers it, export events to an .ics file (Calendar settings, then Manage calendars or Import/Export). If it doesn’t, share a single event as a file, or use Google Calendar.</li><li><b>NextMark to Samsung Calendar:</b> tap Export, open the downloaded file and choose Samsung Calendar.</li><li><b>Live two-way:</b> save events to your Google account in Samsung Calendar and connect Google Calendar above.</li></ol></details></div>`;
+  return n?`<div class="card"><p class="muted">${n} imported ${n===1?'entry':'entries'}.</p><button class="link" data-a="ics-clear">Remove imported events</button></div>`:'';
 }

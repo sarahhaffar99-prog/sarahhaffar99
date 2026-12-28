@@ -78,10 +78,7 @@ function eventForm(preset={}) {
     <div class="two">${f.text('date','Date',p.date,'type="date" required')}${f.text('time','Start (empty = all day)',p.time,'type="time"')}</div>
     ${f.sel('mins','Length',p.mins,[...new Set([15,30,45,60,90,120,180,+p.mins])].sort((a,b)=>a-b).map(m=>[m,m+' min']))}${f.text('where','Location',p.where)}
     <button class="btn primary wide" type="submit">${S.cal.connected?'Add to Google Calendar':'Open in Google Calendar'}</button></form>
-    <button class="btn wide" type="button" id="samsung">Save for Samsung Calendar (file)</button>
     ${S.cal.connected?'':'<p class="muted">Connect your calendar in the Calendar screen to add events without leaving NextMark.</p>'}`, el=>{
-    $('#samsung',el).onclick=()=>{ const form=$('form',el); if(!form.reportValidity()) return; const d=Object.fromEntries(new FormData(form));
-      download('nextmark-event.ics',eventICS(d),'text/calendar'); toast('Open the downloaded file and choose Samsung Calendar.'); };
     $('form',el).onsubmit=ev=>{ ev.preventDefault(); const d=Object.fromEntries(new FormData(ev.target));
       const s=parseKey(d.date,d.time||'00:00'), e=d.time?new Date(+s+d.mins*60000):addDays(s,1);
       if (!S.cal.connected) {
@@ -111,7 +108,7 @@ function eventSheet(id) {
     ${e.link?`<a class="btn wide" href="${esc(e.link)}" target="_blank" rel="noopener">Open or edit in Google Calendar</a>`:''}
     <button class="btn primary wide" data-a="ev-task" data-id="${esc(e.id)}">Make a task from this</button>`);
 }
-function wireCalendar() { $('#icsin').onchange=e=>{ const file=e.target.files[0]; if(file) importICSFile(file); e.target.value=''; }; }
+function wireCalendar() {}
 function viewCalendar() {
   if (googleId()) loadGis().catch(()=>{});
   const c=S.cal, upcoming=allEvents().filter(e=>evEnd(e)>new Date()).slice(0,30);

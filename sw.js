@@ -1,6 +1,6 @@
 // Bump VERSION whenever any app file changes, so installed copies update.
-const VERSION='donext-v17';
-const FILES=['./','index.html','styles.css','fonts/dmsans.woff','manifest.webmanifest','privacy.html','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png',
+const VERSION='donext-v20';
+const FILES=['./','index.html','styles.css','fonts/dmsans.woff','manifest.webmanifest','privacy.html','about.html','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','js/vendor/firebase-app-compat.js','js/vendor/firebase-auth-compat.js','js/vendor/firebase-firestore-compat.js',
   ...['config','activities','engine','db','core','tasks','reminders','discover','timers','habits','calendar','home','widgets','extras','fun','next','widgetlib','progress','dash','notes','planner','achievements','insights','ics','sync','tour','shell','app'].map(n=>'js/'+n+'.js')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('donext-')&&n!==VERSION).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));

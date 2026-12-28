@@ -52,7 +52,6 @@ Start, pause, resume, reset, stop and custom time on both timers; floating timer
 ## Still not possible, or limited
 - At most three badge pop-ups show at once; the rest are in your collection
 - **No alerts while the app is closed.** That needs a push server or a native Android app. Add important items to your phone calendar or Clock.
-- **No direct Samsung Calendar connection.** A web app cannot read it. Use files, or Google Calendar.
 - **Sync is not instant** and asks you to sign in again about hourly. It was not tested with a real Google account.
 - Notification buttons, vibration and installing were not tested on a physical Galaxy S23+.
 - A task's time is used as its start in the schedule and planner, and as its deadline for "Overdue".
@@ -69,5 +68,4 @@ None required. Optional and free: a web host (GitHub Pages or Netlify), Google C
 - [ ] Drag and resize a widget; hide one; close and reopen
 - [ ] Write a note, close the app at once, reopen
 - [ ] Send a test notification (Settings)
-- [ ] Import an .ics file and export one into Samsung Calendar
 - [ ] After sync setup: add a task on the phone, Sync now on both, check the computer
