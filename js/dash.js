@@ -7,7 +7,7 @@ function overviewStats() {
 }
 function overviewWidget(L) {
   const s=overviewStats(), cell=(n,l,tab,st='')=>`<button data-a="ov" data-v="${tab}" data-id="${st}"><b>${n}</b><small>${l}</small></button>`;
-  if (!S.tasks.length) return wcard('Task overview','<p class="muted">No tasks yet.</p><button class="btn small" data-a="task-new">Add a task</button>');
+  if (!S.tasks.length) return wcard('Task overview','<p class="muted">No tasks yet.</p>');
   return wcard('Task overview',(L?`<div class="ovgrid">${cell(s.active,'Active','all')}${cell(s.done,'Completed','done')}${cell(s.going,'In progress','all','going')}${cell(s.late,'Overdue','overdue')}</div>`
     :`<div class="ovgrid two-up">${cell(s.active,'Active','all')}${cell(s.late,'Overdue','overdue')}</div>`)+`${bar(s.pct)}<small class="muted">${s.pct}% of all tasks completed</small>`,'','#tasks');
 }
@@ -33,8 +33,8 @@ function scheduleWidget(L) {
 }
 function todayWidget(L) {
   const l=S.tasks.filter(t=>!t.doneAt&&t.date&&t.date<=dkey()).sort((a,b)=>a.order-b.order), show=l.slice(0,L?4:2);
-  const rows=show.map(t=>`<li class="item"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="Mark done: ${esc(t.name)}"></button><button class="grow" data-a="task-progress" data-id="${t.id}"><b>${esc(t.name)}</b></button>${trackOf(t)==='time'?timerButton(t):`<button class="btn small" data-a="task-progress" data-id="${t.id}">Update</button>`}</li>`).join('');
-  return wcard('Today',(rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Nothing for today. Add one thing you want to do.</p>')+(l.length>show.length?`<p class="muted">${l.length-show.length} more in Tasks.</p>`:'')+'<button class="btn small" data-a="task-new">Add a task</button>','','#tasks');
+  const rows=show.map(t=>`<li class="item"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="Mark done: ${esc(t.name)}"></button><button class="grow" data-a="task-progress" data-id="${t.id}"><b>${esc(t.name)}</b></button>${trackOf(t)==='check'?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small" data-a="task-progress" data-id="${t.id}">Update</button>`}</li>`).join('');
+  return wcard('Today',(rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Nothing for today. Add one thing you want to do.</p>')+(l.length>show.length?`<p class="muted">${l.length-show.length} more in Tasks.</p>`:'')+'','','#tasks');
 }
 // Strictly after today: tomorrow, the rest of this week, then later deadlines.
 function upcomingGroups() {

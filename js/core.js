@@ -1,6 +1,6 @@
 // State, saving, shared UI helpers.
 const HOME_DEFAULT=['generator','today','quests'];
-const DEFAULTS = () => ({v:1,tasks:[],reminders:[],remLog:[],habits:[],goals:[],custom:[],fav:[],saved:[],hidden:[],ratings:{},history:[],shown:[],reviews:[],meta:{},timer:null,prayers:{},reading:{},sleep:{},quran:{},dhikr:{},water:{},note:'',countdown:null,xp:{},unlocked:[],moods:{},quest:{},cal:{clientId:'',connected:false,events:[],synced:0,imported:[]},
+const DEFAULTS = () => ({v:1,tasks:[],reminders:[],remLog:[],habits:[],goals:[],custom:[],fav:[],saved:[],hidden:[],ratings:{},history:[],shown:[],reviews:[],meta:{timerDefault:1},timer:null,prayers:{},reading:{},sleep:{},quran:{},dhikr:{},water:{},note:'',countdown:null,xp:{},unlocked:[],moods:{},quest:{},cal:{clientId:'',connected:false,events:[],synced:0,imported:[]},
   notes:[],taste:{},ach:{},xpDays:{},plan:null,
   settings:{theme:'light',accent:'orchid',name:'',greeting:'',gardenBg:'day',gardenFx:'none',likedCats:[],favWidgets:[],focusPref:25,questRemind:'',focusRemind:'',snooze:10,defRemind:'',plan:{},faithXP:false,notif:false,sound:true,defaults:{time:15,energy:2,loc:'either'},
   widgets:[['generator','large'],['today','large'],['score','large'],['prayer','large'],['upcoming','large'],['streak','large'],['ring','small'],['goals','large'],['quick','large'],['garden','large'],['dayact','small'],['quests','large'],['calendar','large'],['mood','small'],['focus','small'],['schedule','large'],['reminders','large'],['quote','large'],['overview','large'],['quran','small'],['dhikr','small'],['priorities','large'],['countdown','small'],['note','large'],['chart','large'],['water','small'],['badges','large'],['saved','large'],['month','small'],['reading','small'],['sleep','small'],['planner','large'],['insights','small']].map(([key,size])=>({key,size,on:HOME_DEFAULT.includes(key)}))}});
@@ -14,7 +14,7 @@ for (const type of ['pointerdown','keydown','input']) addEventListener(type,()=>
 function save() {
   // only real use of this device counts as a change, not just opening it
   if (lastUsed) S.meta.changedAt=Math.max(S.meta.changedAt||0,lastUsed);
-  if (booted) noteChange();
+  if (booted) { noteChange(); pushSoon(); }
   const snap = JSON.parse(JSON.stringify(S));
   saving = saving.then(()=>DB.set(snap)).then(()=>channel?.postMessage('saved'))
     .catch(e=>toast('Could not save: '+(e?.message||e)+'. Export a backup in Settings.'));

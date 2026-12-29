@@ -11,3 +11,5 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '284427159409',
   appId: '1:284427159409:web:051ac8e5c577a1ddf4d8d0'
 };
+// Reminder service for notifications while the app is closed. Leave empty to switch the feature off.
+const PUSH_URL = 'https://nextmark-reminders.sarahhaffar99.workers.dev';

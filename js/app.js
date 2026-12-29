@@ -44,7 +44,7 @@ function viewSettings() {
   <div class="card"><h3>Calendar</h3><button class="btn wide" data-a="go" data-v="#calendar">${S.cal.connected?'Google Calendar connected':'Connect Google Calendar'}</button></div>
   <div class="card"><h3>Appearance</h3>${f.sel('theme','Theme',s.theme,[['auto','Match phone'],['light','Light'],['dark','Dark']])}
   <p>Accent color</p><div class="chips">${ACCENTS.map(k=>`<button class="chip ${s.accent===k?'on':''}" data-a="accent" data-v="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div></div>
-  <div class="card"><h3>Notifications</h3><label class="inline"><input type="checkbox" id="notif" ${s.notif&&self.Notification?.permission==='granted'?'checked':''}> Show notifications while NextMark is running</label><label class="inline"><input type="checkbox" id="sound" ${s.sound?'checked':''}> Sound and vibration</label><button class="btn wide" data-a="test-notif">Send a test</button></div>
+  <div class="card"><h3>Notifications</h3><label class="inline"><input type="checkbox" id="notif" ${s.notif&&self.Notification?.permission==='granted'?'checked':''}> Show notifications</label><label class="inline"><input type="checkbox" id="sound" ${s.sound?'checked':''}> Sound and vibration</label><button class="btn wide" data-a="test-notif">Send a test</button></div>
   <div class="card"><h3>Default activity choices</h3>${f.sel('dtime','Time',s.defaults.time,TIMES.map(t=>[t,t+' min']))}${f.sel('denergy','Energy',s.defaults.energy,EN)}${f.sel('dloc','Location',s.defaults.loc,[['either','Either'],['i','Inside'],['o','Outside']])}</div>
   <div class="card"><h3>Home screen</h3><button class="btn wide" data-a="widgets">Widgets and XP</button><label class="inline"><input type="checkbox" id="faithxp" ${s.faithXP?'checked':''}> Also give XP for prayers, Quran and dhikr</label></div>
   <div class="card"><h3>Your data</h3><p class="muted">Saved on this device automatically${syncInfo?.on?', and online when synced':''}. Clearing browser or site data erases the device copy, so back up now and then.</p><p class="muted">Last backup file: ${S.meta.backupAt?fmtWhen(S.meta.backupAt):'never'}</p>
@@ -98,6 +98,7 @@ function cleanState(d) {
   const meta=out.meta&&typeof out.meta==='object'?out.meta:{}; out.meta={setup:!!meta.setup};
   for (const k of ['firstUse','backupAt','backupSnooze','reviewAt','reviewSnooze','changedAt','xpFrom']) out.meta[k]=+meta[k]||0;
   out.meta.v2=!!meta.v2;
+  out.meta.timerDefault=+meta.timerDefault||0; out.meta.dayDone=String(meta.dayDone||'').slice(0,10);
   out.reviews=out.reviews.slice(0,60).map(r=>({at:+r?.at||0,change:String(r?.change||'').slice(0,200)}));
   for (const k of ['prayers','quran','dhikr','water','reading','sleep']) if (!out[k]||typeof out[k]!=='object') out[k]={};
   for (const k of ['quran','dhikr','water','reading','sleep']) for (const d in out[k]) out[k][d]=Math.max(0,Math.min(999,Math.round(+out[k][d])||0));
@@ -112,7 +113,7 @@ function cleanState(d) {
   for (const k in out.moods) out.moods[k]=Math.min(5,Math.max(1,Math.round(+out.moods[k]))||3);
   if (!out.meta.timerDefault) { out.tasks.forEach(t=>{ if(!t.doneAt&&!(+t.progress)&&!t.subtasks.length&&(!t.track||t.track==='manual')) t.track='time'; }); out.meta.timerDefault=1; }
   out.tasks.forEach(t=>{ t.progress=Math.min(100,Math.max(0,+t.progress||0)); t.startedAt=+t.startedAt||null;
-    if(!['manual','time','steps','count'].includes(t.track)) t.track=t.subtasks.length?'steps':'manual';
+    if(!['manual','time','steps','count','check'].includes(t.track)) t.track=t.subtasks.length?'steps':'manual';
     t.spent=Math.max(0,+t.spent||0); t.total=Math.max(1,Math.round(+t.total)||10); t.count=Math.max(0,Math.min(t.total,Math.round(+t.count)||0)); t.unit=String(t.unit||'pages').slice(0,20); });
   return out;
 }
@@ -123,7 +124,7 @@ function wireSettings() {
   sel('theme',v=>s.theme=v); sel('dtime',v=>{s.defaults.time=+v;Q=null;}); sel('denergy',v=>{s.defaults.energy=+v;Q=null;}); sel('dloc',v=>{s.defaults.loc=v;Q=null;});
   $('[name=greeting]').onchange=e=>{s.greeting=e.target.value.trim();save();toast('Saved');};
   $('[name=focuspref]').onchange=e=>{s.focusPref=Math.min(720,Math.max(1,Math.round(+e.target.value)||25));focusDraft=s.focusPref;save();toast('Saved');};
-  $('#notif').onchange=e=>{ if(e.target.checked) askNotifications(true); else {s.notif=false;save();toast('Notifications off');} };
+  $('#notif').onchange=e=>{ if(e.target.checked) askNotifications(true); else {s.notif=false;pushTurnOff(true);save();toast('Notifications off');} };
   $('#faithxp').onchange=e=>{s.faithXP=e.target.checked;commit('Saved');};
   $('#sound').onchange=e=>{s.sound=e.target.checked;save();};
   $('#restore').onchange=async e=>{ const file=e.target.files[0]; if(!file) return;
@@ -137,16 +138,16 @@ function wireSettings() {
 const csv = () => [['Name','Due date','Due time','Minutes','Priority','Category','Done'],...S.tasks.map(t=>[t.name,t.date,t.time,t.est,t.priority,t.category,t.doneAt?'yes':'no'])]
   .map(r=>r.map(c=>{let v=String(c); if(/^[=+\-@]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');
 
-const MENU=[['Plan',[['#planner','Daily planner'],['#calendar','Calendar'],['#reminders','Reminders'],['#notes','Quick notes']]],
-  ['Do',[['#focus','Focus timer'],['#pause','Before you scroll'],['#bored','I’m Bored'],['#library','All activities'],['#favorites','Favorites']]],
-  ['My progress',[['#week','Weekly insights'],['#stats','Statistics'],['#achievements','Achievements'],['#garden','My garden'],['#history','History']]],
-  ['App',[['#settings','Settings'],['#sync','Sync devices']]]];
-const moreSheet = () => sheet('More',`${MENU.map(([g,l])=>`<p class="group">${g}</p><div class="menu grid2">${l.map(([h,n])=>`<button class="btn" data-a="go" data-v="${h}">${n}</button>`).join('')}</div>`).join('')}<div class="menu grid2"><button class="btn" data-a="tour" data-v="0">How it works</button><a class="btn" href="privacy.html">Privacy</a></div>`);
-const TITLES={home:'NextMark',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'I’m Bored',calendar:'Calendar',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
+const MENU=[['#planner','Daily planner'],['#calendar','Calendar'],['#reminders','Reminders'],['#notes','Notes'],['#focus','Focus timer'],['#progress','My progress'],['#settings','Settings']];
+const PROGRESS=[['#week','Weekly insights'],['#stats','Statistics'],['#achievements','Achievements'],['#garden','My garden'],['#history','History']];
+const menuButtons = l => l.map(([h,n])=>`<button class="btn wide" data-a="go" data-v="${h}">${n}</button>`).join('');
+const moreSheet = () => sheet('More',`<div class="menu">${menuButtons(MENU)}</div><div class="menu grid2"><button class="btn small" data-a="tour" data-v="0">How it works</button><a class="btn small" href="privacy.html">Privacy</a></div>`);
+const viewProgress = () => `<div class="menu">${menuButtons(PROGRESS)}</div>${recapButton()}`;
+const TITLES={home:'NextMark',progress:'My progress',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'Activity lists',calendar:'Calendar',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
 let lastRoute='';
 function render() {
   const [page,arg]=(location.hash.slice(1)||'home').split('/'); const p=TITLES[page]?page:'home';
-  const views={home:viewHome,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
+  const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
   flushNotes(); dropEmptyNotes(p==='note'?arg:'');
   const y=scrollY, same=lastRoute===location.hash;
   // hold the page height while redrawing, so the scroll position cannot collapse to the top
@@ -197,10 +198,10 @@ const ACTIONS={
   'cal-connect':()=>connectCalendar(), 'cal-refresh':()=>token()?syncCalendar(true):connectCalendar(), 'cal-off':()=>confirmSheet('Disconnect calendar?','Saved events are removed from NextMark. Your Google Calendar is not changed.','Disconnect',disconnectCalendar),
   'task-new':()=>taskForm(null,{date:dkey()}), 'task-edit':id=>taskForm(id), 'task-toggle':id=>toggleTask(id),
   'task-tab':(id,v)=>{taskView.tab=v;render();}, 'task-st':(id,v)=>{taskView.st=v;render();},
-  'task-del':id=>confirmSheet('Delete task?','This cannot be undone.','Delete',()=>{S.tasks=S.tasks.filter(t=>t.id!==id);commit('Task deleted');}),
-  'rem-new':()=>reminderForm(), 'rem-edit':id=>reminderForm(id), 'rem-act':(id,v)=>remAction(id,v), 'rem-cal':id=>calendarSheet(id), 'notif-on':()=>askNotifications(true),
+  'task-del':id=>removeItem('tasks',id), 'task-swipe-del':id=>removeItem('tasks',id), recap:()=>recapSheet(),
+  'rem-new':()=>reminderForm(), 'rem-edit':id=>reminderForm(id), 'rem-act':(id,v)=>remAction(id,v), 'rem-cal':id=>calendarSheet(id), 'notif-on':()=>askNotifications(true), 'push-on':()=>pushTurnOn(), 'push-off':()=>pushTurnOff(),
   'rem-power':id=>{const r=byId(S.reminders,id); r.enabled=!r.enabled; if(r.enabled){ schedule(r); if(!r.next){r.enabled=false; return reminderForm(id);} } commit(r.enabled?'Reminder on':'Reminder off');},
-  'rem-del':id=>confirmSheet('Delete reminder?','This cannot be undone.','Delete',()=>{const r=byId(S.reminders,id); if(r?.auto) detachAuto(r.auto); S.reminders=S.reminders.filter(x=>x.id!==id);commit('Reminder deleted');}),
+  'rem-del':id=>removeItem('reminders',id),
   'rem-clear':()=>confirmSheet('Clear reminder history?','Your reminders stay.','Clear',()=>{S.remLog=[];commit('History cleared');}),
   'ics-all':()=>download('nextmark-reminders.ics',icsFor(S.reminders.filter(r=>r.enabled&&dueAt(r))),'text/calendar'),
   q:(id,v,el)=>{const k=el.dataset.k; if(k==='time'){ if(v==='custom') Q.custom=true; else {Q.time=+v;Q.custom=false;} } else if(k==='energy') Q.energy=+v; else if(k==='mood') Q.mood=Q.mood===v?'':v; else Q[k]=v; render();},
@@ -208,7 +209,7 @@ const ACTIONS={
   another:()=>{ REC=pick(Q)||{none:true}; render(); scrollTo(0,0); },
   extend:()=>{ Q={...Q,time:Q.time+15,custom:true}; const n=pick(Q,{filter:a=>a.mins>Q.time-15}); REC=n||{none:true}; render(); scrollTo(0,0); },
   free:()=>{ const m=Math.min(600,freeTime().mins||Q.time); Q.time=m; Q.custom=!TIMES.includes(m); render(); },
-  bored:()=>{ Q=defaultQ(); Q.time=capFree(Q.time); Q.mood='bored'; seen=new Set(); generate(Q); }, surprise,
+  bored:()=>surprise(),
   save:id=>{ if(!S.saved.includes(id)) S.saved.unshift(id); else S.saved=S.saved.filter(x=>x!==id); commit(S.saved.includes(id)?'Saved for later':'Removed from saved'); },
   taste:(id,v)=>{ if(S.taste[id]===+v) delete S.taste[id]; else S.taste[id]=+v; const off=S.taste[id]===-1; commit(off?'Noted. You’ll see less like this.':S.taste[id]?'Noted. More like this.':'Cleared'); if(off){ seen.add(id); REC=pick(Q||defaultQ())||{none:true}; render(); scrollTo(0,0); } },
   likes:()=>likesSheet(),
@@ -232,9 +233,9 @@ const ACTIONS={
   'habit-check':id=>{const h=byId(S.habits,id); setDay(h,dkey(),h.log[dkey()]==='done'?null:'done'); commit(h.log[dkey()]?'Checked in!':'Check-in removed');},
   'habit-day':(id,v)=>{setDay(byId(S.habits,id),v); commit();},
   cal:(id,v)=>{calMonth[id]=Math.min(0,(calMonth[id]||0)+(+v));render();},
-  'habit-del':id=>confirmSheet('Delete habit?','Its history is removed too.','Delete',()=>{S.habits=S.habits.filter(h=>h.id!==id);commit('Habit deleted');go('#habits');}),
+  'habit-del':id=>removeItem('habits',id,()=>go('#habits')),
   'goal-new':()=>goalForm(), 'goal-edit':id=>goalForm(id), gterm:(id,v)=>{goalTerm=v;render();},
-  'goal-del':id=>confirmSheet('Delete goal?','Linked tasks and habits are kept.','Delete',()=>{S.goals=S.goals.filter(g=>g.id!==id);S.tasks.forEach(t=>{if(t.goalId===id)t.goalId='';});S.habits.forEach(h=>{if(h.goalId===id)h.goalId='';});commit('Goal deleted');go('#goals');}),
+  'goal-del':id=>removeItem('goals',id,()=>go('#goals')),
   ms:(id,v)=>{const m=byId(byId(S.goals,id).milestones,v); m.done=!m.done; m.doneAt=m.done?Date.now():null; commit();},
   'ms-task':(id,v)=>taskForm(null,{name:byId(byId(S.goals,id).milestones,v).text,goalId:id,date:dkey()}),
   'goal-task':id=>taskForm(null,{goalId:id}), 'goal-rem':id=>reminderForm(null,{title:'Work on: '+byId(S.goals,id).name,link:{type:'goal',id},repeat:{type:'weekly'}}),
@@ -249,7 +250,7 @@ const ACTIONS={
   tour:(id,v)=>{ if(+v<0) return closeSheet(); tour(+v); }, 'garden-bg':(id,v)=>{ S.settings.gardenBg=v; commit(); }, 'garden-fx':(id,v)=>{ S.settings.gardenFx=v; commit(); },
   ...NOTE_ACTIONS, ...PLAN_ACTIONS, ...SYNC_ACTIONS,
   csv:()=>download('nextmark-tasks.csv','\ufeff'+csv(),'text/csv'),
-  reset:()=>confirmSheet('Reset everything?','Everything on this device will be permanently erased and you will be signed out of sync. A synced copy online is not deleted (use Delete my cloud data on the Sync screen first). Back up first if unsure.','Erase everything',async()=>{await signOutSync();S=DEFAULTS();S.meta.v2=true;S.meta.setup=true;store.set(null);await DB.set(null,'snapshot');await DB.set(null,'preupdate');Q=REC=null;applyTheme();commit('All data erased on this device');go('#home');}),
+  reset:()=>confirmSheet('Reset everything?','Everything on this device will be permanently erased and you will be signed out of sync. A synced copy online is not deleted (use Delete my cloud data on the Sync screen first). Back up first if unsure.','Erase everything',async()=>{await pushTurnOff(true);await signOutSync();S=DEFAULTS();S.meta.v2=true;S.meta.setup=true;store.set(null);await DB.set(null,'snapshot');await DB.set(null,'preupdate');Q=REC=null;applyTheme();commit('All data erased on this device');go('#home');}),
   install:async()=>{installEvt.prompt();await installEvt.userChoice;installEvt=null;render();}
 };
 async function forgetSyncBase(off) { syncInfo.base=null; syncInfo.ver=''; if(off) syncInfo.on=false; await saveSyncInfo(); }

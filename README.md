@@ -32,7 +32,7 @@ Open it once while online. After that it works offline. These steps were not tes
 
 ## 3. Reminders and notifications
 - In NextMark, tap the bell, then **Allow notifications**. If you blocked them: phone **Settings > Apps > NextMark (or your browser) > Notifications**.
-- **NextMark can only ring while it is running.** Android may pause it in the background, and a closed web app has no dependable way to wake itself without a push server.
+- **Reminders while the app is closed** are optional (Reminders screen, “Turn on for this device”). They use a small Cloudflare Worker with a D1 database and a one-minute cron trigger; its address is `PUSH_URL` in `js/config.js`. Without it, reminders ring only while NextMark is running.
 - Anything missed appears when you next open the app.
 - For important things, tap **Calendar** on a reminder to add it to Google Calendar, or download an `.ics` file. Check the event's notification before saving. Editing the reminder in NextMark later does not change the calendar copy.
 - The activity timer has the same limit. Set your phone's Clock timer when it matters.
@@ -125,6 +125,7 @@ Upload the changed files **and** raise `VERSION` in `sw.js` (for example `donext
 | `index.html`, `styles.css` | Page and design |
 | `js/activities.js` | 331 activities |
 | `js/engine.js` | Recommendations, streaks, goals, recurrence |
+| `js/push.js` | Reminders while the app is closed |
 | `js/tasks.js`, `reminders.js`, `habits.js`, `discover.js`, `app.js` | Screens |
 | `js/home.js`, `widgets.js`, `calendar.js` | Home, widgets, XP, task status and calendar |
 | `js/core.js`, `db.js`, `shell.js` | Saving and shared parts |

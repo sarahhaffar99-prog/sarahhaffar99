@@ -1,5 +1,5 @@
 const TIMES=[5,10,15,20,30,45,60,120];
-const WANTS=[['productive','Something productive'],['fun','Something fun'],['relaxing','Something relaxing'],['creative','Something creative'],['educational','Something educational'],['outdoors','Something outdoors'],['social','Something social'],['surprise','Surprise me']];
+const WANTS=[['productive','Something productive'],['fun','Something fun'],['relaxing','Something relaxing'],['creative','Something creative'],['educational','Something educational'],['outdoors','Something outdoors'],['social','Something social'],['surprise','Anything']];
 let Q=null, REC=null, seen=new Set();
 const defaultQ = () => ({...S.settings.defaults,mood:'',want:'surprise',custom:false});
 const emojiFor = c => icon(({"Faith": "mosque", "Health & fitness": "run", "Skills for life": "tool", "Creativity": "palette", "Entertainment": "film", "Learning": "book", "Outdoors": "leaf", "Relaxation": "moon", "Personal growth": "sun", "Organization": "folder", "Cooking & baking": "cup", "Photography": "camera", "Arts & crafts": "scissors", "Technology": "laptop", "Games & challenges": "dice", "Social": "chat", "Home": "home", "School": "cap"})[c]||'sparkle');
@@ -15,7 +15,7 @@ function pick(q, opts={}) {
   return {...c,relaxed,wrapped};
 }
 function generate(q, opts) { Q=q; REC=pick(q,opts)||{none:true}; go('#result'); }
-const surprise = () => { seen=new Set(); const h=new Date().getHours(); generate({time:capFree(S.settings.defaults.time),energy:h>=21||h<7?1:S.settings.defaults.energy,loc:h>=21||h<6?'i':S.settings.defaults.loc,mood:'',want:'surprise'}); };
+const surprise = () => { seen=new Set(); const h=new Date().getHours(); generate({time:capFree(S.settings.defaults.time),energy:h>=21||h<7?1:S.settings.defaults.energy,loc:h>=21||h<6?'i':S.settings.defaults.loc,mood:'bored',want:'surprise'}); };
 
 const capFree = t => { const m=freeTime().mins; return m>=5?Math.min(t,m):t; };
 const chips=(name,opts,val)=>`<div class="chips">${opts.map(([k,l])=>`<button type="button" class="chip ${String(val)===String(k)?'on':''}" aria-pressed="${String(val)===String(k)}" data-a="q" data-k="${name}" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -28,14 +28,14 @@ function likesSheet() {
 }
 function viewDiscover() {
   Q ||= defaultQ();
-  return `<div class="row two-btn"><button class="btn hero-sm" data-a="bored">I’m Bored</button><button class="btn hero-sm alt" data-a="surprise">Instant surprise</button></div>
+  return `<button class="btn primary wide big" data-a="bored">I’m Bored</button>
+  <div class="grid2">${[['#library','All activities'],['#favorites','Favorites'],['#bored','Challenges & saved'],['#pause','Before you scroll']].map(([h,n])=>`<button class="btn" data-a="go" data-v="${h}">${n}</button>`).join('')}</div>
   <button class="btn wide" data-a="likes">♥ ${S.settings.likedCats.length?'My interests ('+S.settings.likedCats.length+')':'Choose what I like'}</button>
   ${freeTime().mins>=5?`<button class="btn wide" data-a="free">Use my free time: ${freeTime().mins} min</button>`:''}<div class="card"><h3>Time available</h3>${chips('time',[...TIMES.map(t=>[t,t<60?t+' min':t/60+' hr']),['custom','Custom']],Q.custom?'custom':Q.time)}
   ${Q.custom?`<label>Minutes<input id="ctime" type="number" min="1" max="600" value="${Q.time}"></label>`:''}
   <h3>Energy</h3>${chips('energy',EN,Q.energy)}<h3>Where</h3>${chips('loc',[['i','Inside'],['o','Outside'],['either','Either']],Q.loc)}
   <h3>Mood</h3>${chips('mood',Object.values(MOODS).map(m=>[m,m[0].toUpperCase()+m.slice(1)]),Q.mood)}
   <h3>I feel like</h3>${chips('want',WANTS,Q.want)}<button class="btn primary wide big" data-a="gen">Find my activity</button></div>
-  <button class="btn wide" data-a="go" data-v="#library">Browse all ${allActivities(S).filter(a=>shownFor(S,a)).length} activities</button>
   <button class="btn wide" data-a="act-new">${icon('plus')} Create my own activity</button>${faithSwitch()}`;
 }
 function viewResult() {
@@ -70,7 +70,7 @@ function viewBored() {
     challenges:()=>sticky('challenges',()=>shuffle(LIBRARY.filter(a=>a.category==='Games & challenges'&&!S.hidden.includes(a.id))).slice(0,8)),
     saved:()=>byIds(S.saved), recent:()=>byIds([...new Set(S.history.map(h=>h.actId).filter(Boolean))]).slice(0,15),
     favorites:()=>byIds(S.fav), untried:()=>sticky('untried',()=>shuffle(allActivities(S).filter(a=>!done.has(a.id)&&!S.hidden.includes(a.id)&&shownFor(S,a))).slice(0,10))};
-  return `<div class="card hero"><h2>Pick one. Then put the phone down.</h2><button class="btn primary wide big" data-a="bored">Give me something now</button><button class="btn wide" data-a="surprise">Instant surprise</button></div>
+  return `<div class="card hero"><h2>Pick one. Then put the phone down.</h2><button class="btn primary wide big" data-a="bored">I’m Bored</button></div>
   <div class="tabs">${[['quick','Quick'],['challenges','Challenges'],['saved','Saved'],['recent','Recent'],['favorites','Favorites'],['untried','Not tried']].map(([k,l])=>`<button class="chip ${boredTab===k?'on':''}" data-a="btab" data-v="${k}">${l}</button>`).join('')}</div>${actList(lists[boredTab](),'Nothing here yet.')}`;
 }
 const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };

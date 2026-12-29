@@ -52,5 +52,5 @@ const NOTE_ACTIONS={
   'note-cat':(id,v)=>{ noteView.cat=v; render(); },
   'note-pin':id=>{ const n=S.notes.find(x=>x.id===id); n.pinned=!n.pinned; flushNotes(); commit(n.pinned?'Pinned':'Unpinned'); },
   'note-fav':id=>{ const n=S.notes.find(x=>x.id===id); n.fav=!n.fav; flushNotes(); commit(); },
-  'note-del':id=>confirmSheet('Delete note?','This cannot be undone.','Delete',()=>{ S.notes=S.notes.filter(x=>x.id!==id); commit('Note deleted'); if(location.hash.startsWith('#note/')) go('#notes'); })
+  'note-del':id=>removeItem('notes',id,()=>{ if(location.hash.startsWith('#note/')) go('#notes'); })
 };

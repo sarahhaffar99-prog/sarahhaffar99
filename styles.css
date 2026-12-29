@@ -437,3 +437,30 @@ details summary::before{content:'▸'}details[open] summary::before{content:'▾
 
 /* buttons under an empty-screen message are a row, not an icon bubble */
 .empty>div.row{display:flex;justify-content:center;width:auto;height:auto;margin:8px 0;border-radius:0;background:none;font-size:1rem}
+
+/* short forms and the menu */
+.menu:not(.grid2){display:grid;gap:10px}
+.menu .btn.wide{margin:0}
+#moreopts>summary{padding:12px 0;font-weight:600;cursor:pointer}
+.trackline{margin-top:-4px}
+
+/* medium task cards: slimmer, with room to breathe */
+#tasklist .item,#tasklist .item:nth-child(even){padding:12px 10px;margin:0 0 10px;border-radius:24px;gap:9px}
+#tasklist .item .grow b{font-size:.98rem;line-height:1.35}
+#tasklist .check-btn{width:36px;height:36px}
+#tasklist .item .btn{min-height:40px;padding:6px 12px;font-size:.82rem;width:auto;min-width:0}
+#tasklist .grip{min-width:26px;width:26px;padding:0}
+
+/* undo, swipe, day complete, recap */
+#toast.undo{pointer-events:auto;display:flex;align-items:center;gap:14px;white-space:nowrap}
+#toast.undo button{background:#fff;color:#3a1754;border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:700;min-height:40px}
+#tasklist .item{touch-action:pan-y;transition:transform .18s}
+#tasklist .item.swiping{transition:none;user-select:none}
+#tasklist .item.will-done{box-shadow:0 0 0 3px #1f9d6b}
+#tasklist .item.will-ask{box-shadow:0 0 0 3px var(--danger)}
+#tasklist .item.askdel .prog,#tasklist .item.askdel .grip{display:none}
+.daydone{text-align:center;padding:6px 0 10px}
+.daytick{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;background:var(--grad);color:#fff;font-size:3rem;display:grid;place-items:center;animation:daypop .5s ease-out}
+@keyframes daypop{0%{transform:scale(.3)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.daytick{animation:none}}
+.recap{display:block;width:100%;max-width:300px;margin:0 auto 12px;border-radius:20px}

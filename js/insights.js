@@ -19,7 +19,7 @@ function insightsHTML() {
   const labels=w.byDay.map(d=>parseKey(d.k).toLocaleDateString(undefined,{weekday:'short'}));
   const delta=(a,b)=>b?`<small>${a===b?'same as':a>b?'up from '+b:'down from '+b}${a===b?' last week':''}</small>`:'';
   const chart=(title,key,unit='')=>w.byDay.some(d=>d[key])?`<div class="card"><h3>${title}</h3>${barChart(w.byDay.map(d=>d[key]),labels,unit)}</div>`:'';
-  return `<p class="muted">The last 7 days, including today.</p>
+  return `<p class="muted">The last 7 days, including today.</p>${recapButton()}
   <div class="stats card"><div><b>${w.tasks}</b><small>tasks done</small>${delta(w.tasks,prev.tasks)}</div><div><b>${spoken(w.focus)}</b><small>focus time</small></div><div><b>${w.habits}</b><small>habit check-ins</small>${delta(w.habits,prev.habits)}</div><div><b>${w.xp}</b><small>XP earned</small></div><div><b>${w.ach.length}</b><small>badges</small></div><div><b>${w.carried.length}</b><small>carried forward</small></div></div>
   ${w.best?`<div class="card"><h3>Most productive day</h3><p><b>${dayName(w.best.k)}</b> · ${w.best.tasks} ${w.best.tasks===1?'task':'tasks'}, ${w.best.habits} ${w.best.habits===1?'check-in':'check-ins'}, ${w.best.mins} active minutes</p></div>`:''}
   ${chart('Tasks completed','tasks')}${chart('Active and focus minutes','mins')}${chart('Habits completed','habits')}${chart('XP earned','xp')}

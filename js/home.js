@@ -18,7 +18,7 @@ function dashSection(key) {
   const sel=homeDay||dkey();
   if (key==='next') { const ft=freeTime();
     return `<div class="next"><button class="nextmain" data-a="go" data-v="#discover"><span><b>What Should I Do Next?</b><small>${ft.busy?'Now: '+esc(ft.busy.title):ft.mins!==undefined?'Free for '+ft.mins+' min, then '+esc(ft.next.title):'Tell me your time and mood'}</small></span><span class="round">${icon('sparkle')}</span></button>
-    <div class="row"><button class="btn small" data-a="bored">I’m Bored</button><button class="btn small" data-a="surprise">Surprise me</button></div></div>`; }
+    <div class="row"><button class="btn small" data-a="bored">I’m Bored</button></div></div>`; }
   if (key==='score') return scoreCard();
   if (key==='week') { const ws=weekStart(), sun=addDays(ws,0);
     const done=S.tasks.filter(t=>t.doneAt&&dkey(new Date(t.doneAt))===sel).length, pend=S.tasks.filter(t=>!t.doneAt&&t.date&&(sel===dkey()?t.date<=sel:t.date===sel)).length;

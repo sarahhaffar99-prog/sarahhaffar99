@@ -51,7 +51,7 @@ function statusOf(t, now=Date.now()) {
   return due-now<left || p+25<expected ? {key:'behind',label:'Behind'} : {key:'track',label:'On track'};
 }
 const badge = t => { const s=statusOf(t); return `<span class="st st-${s.key}">${s.label}</span>`; };
-const statusLine = t => { const p=pctOf(t), s=statusOf(t); return `<span class="stline">${badge(t)}${p&&s.key!=='done'?`<span class="mbar"><i style="width:${p}%"></i></span><em>${p}%</em>`:''}</span>`; };
+const statusLine = t => { const p=pctOf(t), s=statusOf(t); if(s.key==='new') return ''; return `<span class="stline">${badge(t)}${p&&s.key!=='done'?`<span class="mbar"><i style="width:${p}%"></i></span><em>${p}%</em>`:''}</span>`; };
 const begin = t => { if(t && !t.doneAt) t.startedAt||=Date.now(); };
 // ---------- widgets ----------
 const MOODFACES=[["<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5h.01M15 9.5h.01M8 17q4-4 8 0\"/></svg>", "Very low"], ["<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5h.01M15 9.5h.01M8.5 16q3.5-2 7 0\"/></svg>", "Low"], ["<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5h.01M15 9.5h.01M8.5 15h7\"/></svg>", "Okay"], ["<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5h.01M15 9.5h.01M8.5 14.5q3.5 2.5 7 0\"/></svg>", "Good"], ["<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5h.01M15 9.5h.01M7.5 13.5q4.5 6 9 0z\"/></svg>", "Great"]];

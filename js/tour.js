@@ -1,5 +1,5 @@
 // Short optional introduction. Shown once to new users; anyone can replay it from More.
-const TOUR=[['tasks','Create tasks','Tap “New task” on Home, or quick add on Tasks. Choose how progress is tracked: slider, timer, steps or amount.'],
+const TOUR=[['tasks','Create tasks','Tap “New task”. NextMark picks how to track progress from the name, and you can change it under More options. On a phone, swipe a task right to finish it, or left to show Delete.'],
   ['sparkle','Earn XP','Finishing tasks, habits, activities and focus time gives XP. 100 XP is one level.'],
   ['star','Daily quests','Four small goals each day. They tick by themselves, or tap the circle. They reset at midnight.'],
   ['lock','Unlock widgets','XP opens new widgets. In Widgets, “Show my next reward” tells you what you’re working toward.'],

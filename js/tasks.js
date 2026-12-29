@@ -23,37 +23,54 @@ function taskForm(id, preset={}) {
   const old=S.tasks.find(t=>t.id===id), t=old||newTask({remind:S.settings.defRemind||'',...preset});
   let subs=t.subtasks.map(s=>({...s})), toCal=false;
   formSheet(old?'Edit task':'New task',
-    f.text('name','Task name',t.name,'required maxlength="120"')+f.area('desc','Description',t.desc)+
-    `<div class="two">${f.text('date','Due date',t.date,'type="date"')}${f.text('time','Due time',t.time,'type="time"')}</div>
+    f.text('name','Task name',t.name,'required maxlength="120" placeholder="Read 30 pages"')+
+    `<p class="muted trackline"><span id="tracksum"></span> <button type="button" class="link" id="trackchange">Change</button></p>
+     <div class="two">${f.text('date','Due date',t.date,'type="date"')}${f.text('time','Due time',t.time,'type="time"')}</div>
+     <details id="moreopts"><summary>More options</summary>`+
+    f.area('desc','Description',t.desc)+
+    `${f.sel('track','Track progress by',trackOf(t),TRACKS)}<p class="muted" id="trackhelp"></p>
+     <div class="two" id="countbox">${f.text('total','Target amount',t.total||10,'type="number" inputmode="numeric" min="1" max="100000"')}${f.text('cunit','Unit',t.unit||'pages','maxlength="20" placeholder="pages, questions, drawers"')}</div>
      <div class="two">${f.sel('est','Takes about',t.est,[...new Set([...EST,t.est])].sort((a,b)=>a-b).map(m=>[m,m+' min']))}${f.sel('priority','Priority',t.priority,PRIOS)}</div>
      <div class="two">${f.sel('category','Category',t.category,CATS)}${f.sel('energy','Energy needed',t.energy,EN)}</div>
      <div class="two">${f.sel('loc','Where',t.loc,LOCS)}${f.sel('goalId','Related goal',t.goalId,[['','None'],...S.goals.map(g=>[g.id,g.name])])}</div>
-     ${f.sel('track','Track progress by',trackOf(t),TRACKS)}<p class="muted" id="trackhelp"></p>
-     <div class="two" id="countbox">${f.text('total','Target amount',t.total||10,'type="number" inputmode="numeric" min="1" max="100000"')}${f.text('unit','Unit',t.unit||'pages','maxlength="20" placeholder="pages, questions, drawers"')}</div>
      <fieldset><legend>Steps (checkpoints)</legend><div id="subs"></div><div class="row"><input id="newsub" placeholder="Add a step" aria-label="New subtask"><button type="button" class="btn" id="addsub">Add</button></div></fieldset>
      ${f.sel('remind','Reminder (needs a due date)',t.remind,[['','None'],['0','At due time (9 AM if no time)'],['10','10 minutes before'],['60','1 hour before'],['1440','1 day before']])}`+
-    repeatFields(t.repeat),
+    repeatFields(t.repeat)+'</details>',
     d=>{
       const rep=readRepeat(d);
       if ((rep.type!=='none'||d.remind!=='') && !d.date) d.date=dkey();
       const pending=$('#newsub').value.trim(); if (pending) subs.push({id:uid(),text:pending,done:false});
-      Object.assign(t,{name:d.name||'Untitled task',desc:d.desc,date:d.date,time:d.time,est:+d.est,priority:d.priority,category:d.category,energy:+d.energy,loc:d.loc,goalId:d.goalId,subtasks:subs.filter(s=>s.text.trim()),remind:d.remind,repeat:rep,track:d.track,total:Math.max(1,Math.round(+d.total)||1),unit:d.unit});
+      Object.assign(t,{name:d.name||'Untitled task',desc:d.desc,date:d.date,time:d.time,est:+d.est,priority:d.priority,category:d.category,energy:+d.energy,loc:d.loc,goalId:d.goalId,subtasks:subs.filter(s=>s.text.trim()),remind:d.remind,repeat:rep,track:d.track,total:Math.max(1,Math.round(+d.total)||1),unit:d.cunit||'pages'});
       t.count=Math.min(t.count||0,t.total);
       if (!old) S.tasks.push(t);
       if (toCal) { if(!t.date) t.date=dkey(); if(taskToCalendar(t)==='file') setTimeout(()=>toast('Saved. Open the downloaded file to add it to your calendar.'),100); }
     },
     el=>{
       wireRepeat(el);
-      const tr=$('[name=track]',el), tu=()=>{ $('#countbox',el).hidden=tr.value!=='count'; $('#trackhelp',el).textContent={manual:'You move a slider yourself.',time:'“Takes about” is the planned time. Progress rises while the task timer runs.',steps:'Add the steps below. Each tick moves progress.',count:'Count what you have done toward a target.'}[tr.value]; };
-      tr.onchange=tu; tu();
+      const tr=$('[name=track]',el), total=$('[name=total]',el), unit=$('[name=cunit]',el), est=$('[name=est]',el), name=$('[name=name]',el);
+      let byHand=!!old, estByHand=!!preset.est, autoSubs=false, draw;   // once you choose yourself, the name no longer changes it
+      const tu=()=>{ $('#countbox',el).hidden=tr.value!=='count'; $('#trackhelp',el).textContent={check:'No timer or counting. Tick the circle when it is done.',manual:'You move a slider yourself.',time:'“Takes about” is the planned time. Progress rises while the task timer runs.',steps:'Add the steps below. Each tick moves progress.',count:'Count what you have done toward a target.'}[tr.value];
+        $('#tracksum',el).textContent='Progress: '+({check:'just tick it off',manual:'you set the percentage',steps:`ticking off ${subs.length} steps`,count:`counting ${total.value} ${unit.value}`.trim(),time:`timer, ${est.value} min`}[tr.value])+(byHand?'.':' (automatic).'); };
+      const auto=()=>{ if(!byHand) { const g=detectTrack(name.value);
+          if(autoSubs){ subs=[]; autoSubs=false; draw(); }
+          if(g.steps&&!subs.length){ subs=g.steps.map(text=>({id:uid(),text,done:false})); autoSubs=true; draw(); }
+          tr.value=subs.length&&g.track!=='count'?'steps':g.track;
+          if(g.track==='count'){ total.value=g.total; unit.value=g.unit; }
+          if(!estByHand) { const mins=g.est||t.est; if(![...est.options].some(o=>+o.value===mins)) est.add(new Option(mins+' min',mins)); est.value=mins; } }
+        tu(); };
+      name.addEventListener('input',auto);
+      tr.onchange=()=>{byHand=true;tu();}; total.oninput=()=>{byHand=true;tu();};
+      $('#countbox',el).addEventListener('input',e=>{ if(e.target===unit){byHand=true;tu();} });
+      est.onchange=()=>{estByHand=true;tu();};
+      $('#trackchange',el).onclick=()=>{ $('#moreopts',el).open=true; tr.focus(); tr.scrollIntoView({block:'center'}); };
       const save1=$('button[type=submit]',el); save1.insertAdjacentHTML('afterend','<button type="submit" class="btn wide" id="savecal">Save and add to calendar</button>');
       save1.onclick=()=>{toCal=false;}; $('#savecal',el).onclick=()=>{toCal=true;};
-      const draw=()=>{ $('#subs',el).innerHTML=subs.map((s,i)=>`<div class="row sub"><input type="checkbox" data-i="${i}" ${s.done?'checked':''} aria-label="Done"><input data-t="${i}" value="${esc(s.text)}" aria-label="Subtask"><button type="button" class="icon-btn" data-x="${i}" aria-label="Remove subtask">${icon('x')}</button></div>`).join('');
+      draw=()=>{ $('#subs',el).innerHTML=subs.map((s,i)=>`<div class="row sub"><input type="checkbox" data-i="${i}" ${s.done?'checked':''} aria-label="Done"><input data-t="${i}" value="${esc(s.text)}" aria-label="Subtask"><button type="button" class="icon-btn" data-x="${i}" aria-label="Remove subtask">${icon('x')}</button></div>`).join('');
         $$('[data-i]',el).forEach(c=>c.onchange=()=>subs[c.dataset.i].done=c.checked);
-        $$('[data-t]',el).forEach(c=>c.oninput=()=>subs[c.dataset.t].text=c.value);
-        $$('[data-x]',el).forEach(c=>c.onclick=()=>{subs.splice(c.dataset.x,1);draw();}); };
-      const add=()=>{ const i=$('#newsub',el); if(i.value.trim()){subs.push({id:uid(),text:i.value.trim(),done:false}); i.value=''; draw();} i.focus(); };
-      $('#addsub',el).onclick=add; $('#newsub',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}}; draw();
+        $$('[data-t]',el).forEach(c=>c.oninput=()=>{subs[c.dataset.t].text=c.value;autoSubs=false;});
+        $$('[data-x]',el).forEach(c=>c.onclick=()=>{subs.splice(c.dataset.x,1);autoSubs=false;draw();auto();}); };
+      const add=()=>{ const i=$('#newsub',el); if(i.value.trim()){subs.push({id:uid(),text:i.value.trim(),done:false}); i.value=''; autoSubs=false; draw(); auto();} i.focus(); };
+      $('#addsub',el).onclick=add; $('#newsub',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}}; draw(); auto();
     },
     old?`<button type="button" class="btn danger wide" data-a="task-del" data-id="${t.id}">Delete task</button>`:'');
 }
@@ -73,6 +90,7 @@ function toggleTask(id) {
     }
   }
   commit(t.doneAt?'Nice work! Task done.':'Task reopened');
+  maybeDayDone(t);
 }
 
 function timerLabel(t) {
@@ -86,8 +104,8 @@ function taskRow(t, drag=false) {
   const k=trackOf(t), sub=(k==='count'||(k==='steps'&&t.subtasks.length)||(k==='time'&&spentMs(t)>=60000))?progressText(t):'';
   return `<li class="item ${t.doneAt?'done':''}" data-id="${t.id}">
     <button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${t.doneAt?'✓':''}</button>
-    <button class="grow" data-a="task-edit" data-id="${t.id}"><b>${esc(t.name)}</b><small class="${over?'over':''}">${[fmtDate(t.date),fmtTime(t.time),k==='time'?'':t.est+' min',t.category==='Personal'?'':t.category,sub,t.repeat.type!=='none'?'↻':'',t.priority==='urgent'?'Urgent':''].filter(Boolean).map(esc).join(' · ')}</small>${statusLine(t)}</button>
-    ${t.doneAt?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small prog" data-a="${t.startedAt||pctOf(t)?'task-progress':'t-begin'}" data-id="${t.id}">${t.startedAt||pctOf(t)?'Update':'Start'}</button>`}
+    <button class="grow" data-a="task-edit" data-id="${t.id}"><b>${esc(t.name)}</b><small class="${over?'over':''}">${[fmtDate(t.date),fmtTime(t.time),k==='time'||k==='check'?'':t.est+' min',t.category==='Personal'?'':t.category,sub,t.repeat.type!=='none'?'↻':'',t.priority==='urgent'?'Urgent':''].filter(Boolean).map(esc).join(' · ')}</small>${statusLine(t)}</button>
+    ${t.doneAt||trackOf(t)==='check'?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small prog" data-a="${t.startedAt||pctOf(t)?'task-progress':'t-begin'}" data-id="${t.id}">${t.startedAt||pctOf(t)?'Update':'Start'}</button>`}
     ${drag?`<button class="grip icon-btn" data-grip="${t.id}" aria-label="Reorder ${esc(t.name)}: drag, or use arrow keys">${icon('grip')}</button>`:''}</li>`;
 }
 function filteredTasks() {
@@ -108,7 +126,7 @@ let showFilters=false;
 function viewTasks() {
   const v=taskView, more=['overdue','recurring'].includes(v.tab), n=[v.q,v.cat,v.prio,v.st,more].filter(Boolean).length, open=showFilters||n>0;
   const tab=([k,l])=>`<button class="chip ${v.tab===k?'on':''}" data-a="task-tab" data-v="${k}">${l}</button>`;
-  return `<form id="quick" class="row"><input name="q" placeholder="Add a task" aria-label="Quick task" maxlength="120"><button class="btn primary">Add</button></form>
+  return `<button class="btn primary wide" data-a="task-new">${icon('plus')} New task</button>
   <div class="tabs">${[['today','Today'],['upcoming','Upcoming'],['all','All'],['done','Done']].map(tab).join('')}<button class="chip ${open?'on':''}" data-a="task-filters" aria-expanded="${open}">Filter${n?' ('+n+')':''}</button></div>
   <div ${open?'':'hidden'}><div class="tabs">${[['overdue','Overdue'],['recurring','Repeating']].map(tab).join('')}</div>
   <div class="filters"><input type="search" id="tsearch" placeholder="Search tasks" value="${esc(v.q)}" aria-label="Search tasks">
@@ -116,7 +134,7 @@ function viewTasks() {
   <select id="fprio" aria-label="Priority filter"><option value="">All priorities</option>${PRIOS.map(([k,l])=>`<option value="${k}" ${v.prio===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="tabs">${[['','Any status'],['new','Not started'],['going','Started'],['track','On track'],['behind','Behind']].map(([k,l])=>`<button class="chip ${v.st===k?'on':''}" data-a="task-st" data-v="${k}">${l}</button>`).join('')}</div>
   ${n?'<button class="link" data-a="task-clear">Clear filters</button>':''}</div>
-  <div id="taskbox">${taskListHTML()}</div><button class="btn primary wide" data-a="task-new">${icon('plus')} New task with details</button>`;
+  <div id="taskbox">${taskListHTML()}</div>`;
 }
 function reorder(ids) {
   // reuse the visible tasks' own order slots so hidden tasks keep their place
@@ -124,7 +142,6 @@ function reorder(ids) {
   items.forEach((t,i)=>t.order=slots[i]);
 }
 function wireTasks() {
-  $('#quick').onsubmit=e=>{ e.preventDefault(); const v=e.target.q.value.trim(); if(!v) return; S.tasks.push(newTask({name:v,date:dkey()})); if(!['today','all'].includes(taskView.tab)) taskView.tab='today'; commit('Task added'); };
   const redraw=()=>{ $('#taskbox').innerHTML=taskListHTML(); wireDrag(); };
   $('#tsearch').oninput=e=>{taskView.q=e.target.value;redraw();};
   $('#fcat').onchange=e=>{taskView.cat=e.target.value;redraw();};
@@ -133,6 +150,7 @@ function wireTasks() {
 }
 function wireDrag() {
   const list=$('#tasklist'); if (!list) return;
+  wireSwipe();
   $$('[data-grip]',list).forEach(g=>{
     g.onpointerdown=e=>{ e.preventDefault(); const li=g.closest('li'); li.classList.add('dragging'); g.setPointerCapture(e.pointerId);
       g.onpointermove=ev=>{ const others=$$('li',list).filter(x=>x!==li); const before=others.find(x=>{const r=x.getBoundingClientRect(); return ev.clientY<r.top+r.height/2;});

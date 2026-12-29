@@ -67,7 +67,7 @@ function checkReminders() {
     else if (r.next && r.next<=now) {
       r.pending=handled(r)?null:r.next; r.snoozeUntil=null;
       const n=r.repeat.type==='none'?null:nextOccurrence(parseKey(r.date,r.time),r.repeat,new Date(now)); r.next=n?+n:null;
-      if (r.pending) { logRem(r, now-r.pending>12e4?'Missed while app was closed':'Rang'); notify(r); }
+      if (r.pending) { const late=now-r.pending>12e4; logRem(r, late?(pushOn()?'Rang while app was closed':'Missed while app was closed'):'Rang'); if (!(late&&pushOn())) notify(r); }
       changed=true;
     }
   }
@@ -141,8 +141,9 @@ function calendarSheet(id) {
 function viewReminders() {
   const list=[...S.reminders].sort((a,b)=>(dueAt(a)||9e15)-(dueAt(b)||9e15));
   const perm='Notification' in self?Notification.permission:'unsupported';
-  return `<div class="card note"><b>Reminders ring while NextMark is open</b><p>For something important, also tap “Calendar” on the reminder.</p><details><summary>Why?</summary><p>A web app that is closed or asleep cannot be relied on to notify you. Anything missed shows up when you next open NextMark.</p></details>
-  ${perm==='granted'&&S.settings.notif?'<small>Notifications are on.</small>':perm==='unsupported'?'<small>This browser has no notifications.</small>':'<button class="btn" data-a="notif-on">Allow notifications</button>'}</div>
+  const note=pushCard()||'<div class="card note"><b>Reminders ring while NextMark is open</b><p>For something important, also tap “Calendar” on the reminder.</p></div>';
+  return `${note}
+  ${perm==='granted'&&S.settings.notif?'':perm==='unsupported'?'<p class="muted">This browser has no notifications.</p>':'<button class="btn wide" data-a="notif-on">Allow notifications</button>'}
   <button class="btn primary wide" data-a="rem-new">${icon('plus')} New reminder</button>
   ${reminderSettings()}
   ${list.length?`<ul class="list card">${list.map(r=>`<li class="item ${r.enabled?'':'done'}"><button class="grow" data-a="rem-edit" data-id="${r.id}"><b>${esc(r.title)}</b><small>${dueAt(r)?(r.snoozeUntil?'Snoozed: ':r.pending?'Due: ':'')+fmtWhen(dueAt(r)):r.enabled?'Finished':'Off'} · ${esc(repLabel(r.repeat))}${r.link?' · '+r.link.type:''}</small></button>
