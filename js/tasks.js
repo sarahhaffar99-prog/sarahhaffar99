@@ -3,7 +3,7 @@ const PRIOS=[['low','Low'],['medium','Medium'],['high','High'],['urgent','Urgent
 const EST=[5,10,15,20,30,45,60,90,120,180];
 const EN=[[1,'Very low'],[2,'Low'],[3,'Medium'],[4,'High']];
 const LOCS=[['e','Either'],['i','Inside'],['o','Outside']];
-let taskView={tab:'today',q:'',cat:'',prio:'',st:''};
+let taskView={date:'',f:'all',q:'',search:false};   // date '' means today
 
 const newTask = (o={}) => ({id:uid(),name:'',desc:'',date:'',time:'',est:15,priority:'medium',category:'Personal',energy:2,loc:'e',goalId:'',subtasks:[],remind:'',repeat:{type:'none'},
   order:Math.min(0,...S.tasks.map(t=>t.order))-1,doneAt:null,startedAt:null,progress:0,track:'time',spent:0,count:0,total:10,unit:'pages',created:Date.now(),activityId:'',...o});
@@ -108,59 +108,69 @@ function taskRow(t, drag=false) {
     ${t.doneAt||trackOf(t)==='check'?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small prog" data-a="${t.startedAt||pctOf(t)?'task-progress':'t-begin'}" data-id="${t.id}">${t.startedAt||pctOf(t)?'Update':'Start'}</button>`}
     ${drag?`<button class="grip icon-btn" data-grip="${t.id}" aria-label="Reorder ${esc(t.name)}: drag, or use arrow keys">${icon('grip')}</button>`:''}</li>`;
 }
+const TASK_FILTERS=[['all','All'],['todo','To do'],['prog','In progress'],['done','Done'],['overdue','Overdue'],['repeat','Repeating'],['every','All dates']];
+const viewDay = () => taskView.date||dkey();
+const byDue = (a,b) => (!!a.doneAt-!!b.doneAt) || (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')) || a.order-b.order;
 function filteredTasks() {
-  const {tab,q,cat,prio,st}=taskView, today=dkey();
-  let l=S.tasks.filter(t=>({today:!t.doneAt&&t.date&&t.date<=today, upcoming:!t.doneAt&&t.date>today, all:!t.doneAt, overdue:!t.doneAt&&t.date&&t.date<today,
-    recurring:!t.doneAt&&t.repeat.type!=='none', done:!!t.doneAt})[tab]);
-  if (q) l=l.filter(t=>(t.name+' '+t.desc+' '+t.subtasks.map(s=>s.text).join(' ')).toLowerCase().includes(q.toLowerCase()));
-  if (cat) l=l.filter(t=>t.category===cat);
-  if (prio) l=l.filter(t=>t.priority===prio);
-  if (st) l=l.filter(t=>statusOf(t).key===st || (st==='going'&&['going','track','behind'].includes(statusOf(t).key)&&(t.startedAt||pctOf(t))));
-  return l.sort(tab==='done'?(a,b)=>b.doneAt-a.doneAt: tab==='upcoming'?(a,b)=>(a.date+a.time).localeCompare(b.date+b.time):(a,b)=>a.order-b.order);
+  const {q,f}=taskView, d=viewDay(), today=dkey();
+  if (q) return S.tasks.filter(t=>(t.name+' '+t.desc+' '+t.category+' '+t.subtasks.map(s=>s.text).join(' ')).toLowerCase().includes(q.toLowerCase())).sort(byDue);
+  if (f==='overdue') return S.tasks.filter(isOverdue).sort(byDue);
+  if (f==='repeat') return S.tasks.filter(t=>!t.doneAt&&t.repeat.type!=='none').sort(byDue);
+  if (f==='every') return S.tasks.filter(t=>!t.doneAt).sort(byDue);
+  // one day: today also carries anything overdue, without a date, or finished today
+  const onDay=S.tasks.filter(t=>t.date===d || (t.doneAt&&dkey(new Date(t.doneAt))===d) || (d===today&&!t.doneAt&&(!t.date||t.date<d)));
+  return onDay.filter(t=>f==='done'?t.doneAt:f==='todo'?!t.doneAt&&!inProgress(t):f==='prog'?inProgress(t):true).sort(byDue);
+}
+const taskPill = t => t.doneAt?['done','Done']:isOverdue(t)?['late','Overdue']:inProgress(t)?['prog','In progress']:['todo','To do'];
+function taskCard(t) {
+  const [k,label]=taskPill(t), running=S.timer?.taskId===t.id;
+  const when=[t.date&&t.date!==viewDay()?fmtDate(t.date):'', t.time?fmtTime(t.time):'', !t.time&&trackOf(t)==='time'?t.est+' min':'', t.repeat.type!=='none'?'↻':'', t.priority==='urgent'?'Urgent':t.priority==='high'?'High':''].filter(Boolean).join(' · ');
+  return `<li class="tcard ${t.doneAt?'done':''}" data-id="${t.id}">
+    <button class="tmain" data-a="task-open" data-id="${t.id}"><small>${esc(t.category)}</small><b>${esc(t.name)}</b><span class="twhen">${icon('clock')} ${esc(when||'Any time')}</span></button>
+    <div class="tside">${running?`<button class="trun" data-a="quick-timer" data-id="${t.id}" data-tl="${t.id}">${timerLabel(t)}</button>`:''}<button class="tpill p-${k}" data-a="task-toggle" data-id="${t.id}" aria-label="${label}. ${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${label}</button></div></li>`;
+}
+function progressCards() {
+  const l=S.tasks.filter(inProgress).sort(byDue);
+  if (!l.length || taskView.q) return '';
+  return `<div class="row between phsub"><h3>In progress</h3>${l.length>1?'<small>Swipe ›</small>':''}</div>
+  <div class="pcards">${l.map((t,i)=>`<button class="pcard c${i%3}" data-a="task-open" data-id="${t.id}"><small>${esc(t.category)}</small><b>${esc(t.name)}</b><span class="pbar"><i style="width:${pctOf(t)}%"></i></span><small>${esc((trackOf(t)==='check'?'':progressText(t))||pctOf(t)+'% done')}</small></button>`).join('')}</div>`;
+}
+function dateStrip() {
+  const d=viewDay();
+  return `<div class="dstrip">${Array.from({length:38},(_,i)=>{ const day=addDays(parseKey(dkey()),i-7), k=dkey(day);
+    return `<button class="${k===d?'on':''}" aria-pressed="${k===d}" data-a="task-day" data-v="${k}"><small>${day.toLocaleDateString(undefined,{month:'short'})}</small><b>${day.getDate()}</b><small>${day.toLocaleDateString(undefined,{weekday:'short'})}</small></button>`; }).join('')}</div>`;
 }
 function taskListHTML() {
-  const l=filteredTasks(), drag=['today','all','recurring','overdue'].includes(taskView.tab);
-  return l.length?`<ul class="list card" id="tasklist">${l.map(t=>taskRow(t,drag)).join('')}</ul>`:empty('tasks','Nothing here.');
+  const l=filteredTasks();
+  return l.length?`<ul class="list" id="tasklist">${l.map(taskCard).join('')}</ul>`:empty('tasks',taskView.q?'No tasks match.':'Nothing here yet.');
 }
-let showFilters=false;
 function viewTasks() {
-  const v=taskView, more=['overdue','recurring'].includes(v.tab), n=[v.q,v.cat,v.prio,v.st,more].filter(Boolean).length, open=showFilters||n>0;
-  const tab=([k,l])=>`<button class="chip ${v.tab===k?'on':''}" data-a="task-tab" data-v="${k}">${l}</button>`;
-  return `<button class="btn primary wide" data-a="task-new">${icon('plus')} New task</button>
-  <div class="tabs">${[['today','Today'],['upcoming','Upcoming'],['all','All'],['done','Done']].map(tab).join('')}<button class="chip ${open?'on':''}" data-a="task-filters" aria-expanded="${open}">Filter${n?' ('+n+')':''}</button></div>
-  <div ${open?'':'hidden'}><div class="tabs">${[['overdue','Overdue'],['recurring','Repeating']].map(tab).join('')}</div>
-  <div class="filters"><input type="search" id="tsearch" placeholder="Search tasks" value="${esc(v.q)}" aria-label="Search tasks">
-  <select id="fcat" aria-label="Category filter"><option value="">All categories</option>${CATS.map(c=>`<option ${v.cat===c?'selected':''}>${c}</option>`).join('')}</select>
-  <select id="fprio" aria-label="Priority filter"><option value="">All priorities</option>${PRIOS.map(([k,l])=>`<option value="${k}" ${v.prio===k?'selected':''}>${l}</option>`).join('')}</select></div>
-  <div class="tabs">${[['','Any status'],['new','Not started'],['going','Started'],['track','On track'],['behind','Behind']].map(([k,l])=>`<button class="chip ${v.st===k?'on':''}" data-a="task-st" data-v="${k}">${l}</button>`).join('')}</div>
-  ${n?'<button class="link" data-a="task-clear">Clear filters</button>':''}</div>
-  <div id="taskbox">${taskListHTML()}</div>`;
+  const v=taskView, d=viewDay();
+  return `<div class="phead"><button class="round" data-a="back" aria-label="Back">${icon('back')}</button><h1>${d===dkey()?"Today’s tasks":esc(parseKey(d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</h1><button class="round" data-a="task-search" aria-label="Search tasks" aria-expanded="${v.search}">${icon('search')}</button></div>
+  <input type="search" id="tsearch" placeholder="Search all tasks" value="${esc(v.q)}" aria-label="Search tasks" ${v.search?'':'hidden'}>
+  ${dateStrip()}<div id="progbox">${progressCards()}</div>
+  <div class="tabs tchips">${TASK_FILTERS.map(([k,l])=>`<button class="chip ${v.f===k?'on':''}" aria-pressed="${v.f===k}" data-a="task-filter" data-v="${k}">${l}</button>`).join('')}</div>
+  <div id="taskbox">${taskListHTML()}</div>
+  <button class="pfab" data-a="task-new" aria-label="New task">${icon('plus')}</button>`;
 }
-function reorder(ids) {
-  // reuse the visible tasks' own order slots so hidden tasks keep their place
-  const items=ids.map(id=>S.tasks.find(t=>t.id===id)), slots=items.map(t=>t.order).sort((a,b)=>a-b);
-  items.forEach((t,i)=>t.order=slots[i]);
-}
+let stripAt=null;
 function wireTasks() {
-  const redraw=()=>{ $('#taskbox').innerHTML=taskListHTML(); wireDrag(); };
-  $('#tsearch').oninput=e=>{taskView.q=e.target.value;redraw();};
-  $('#fcat').onchange=e=>{taskView.cat=e.target.value;redraw();};
-  $('#fprio').onchange=e=>{taskView.prio=e.target.value;redraw();};
-  wireDrag();
-}
-function wireDrag() {
-  const list=$('#tasklist'); if (!list) return;
+  const strip=$('.dstrip'), on=$('.on',strip);
+  if (stripAt===null || stripAt.date!==viewDay()) strip.scrollLeft=on?on.offsetLeft-strip.offsetLeft-(strip.clientWidth-on.offsetWidth)/2:0;
+  else strip.scrollLeft=stripAt.left;
+  stripAt={date:viewDay(),left:strip.scrollLeft};
+  strip.onscroll=()=>stripAt.left=strip.scrollLeft;
+  const chip=$('.tchips .on'); if(chip) chip.parentElement.scrollLeft=Math.max(0,chip.offsetLeft-60);
+  $('#tsearch').oninput=e=>{ taskView.q=e.target.value; $('#progbox').innerHTML=progressCards(); $('#taskbox').innerHTML=taskListHTML(); wireSwipe(); };
   wireSwipe();
-  $$('[data-grip]',list).forEach(g=>{
-    g.onpointerdown=e=>{ e.preventDefault(); const li=g.closest('li'); li.classList.add('dragging'); g.setPointerCapture(e.pointerId);
-      g.onpointermove=ev=>{ const others=$$('li',list).filter(x=>x!==li); const before=others.find(x=>{const r=x.getBoundingClientRect(); return ev.clientY<r.top+r.height/2;});
-        if (before) { if (li.nextElementSibling!==before) list.insertBefore(li,before); } else if (list.lastElementChild!==li) list.append(li);
-        g.setPointerCapture(ev.pointerId);
-        if (ev.clientY<90) scrollBy(0,-12); else if (ev.clientY>innerHeight-110) scrollBy(0,12); };
-      const end=()=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; li.classList.remove('dragging'); reorder($$('li',list).map(x=>x.dataset.id)); save(); };
-      g.onpointerup=g.onpointercancel=end; };
-    g.onkeydown=e=>{ if(!['ArrowUp','ArrowDown'].includes(e.key)) return; e.preventDefault();
-      const ids=$$('li',list).map(x=>x.dataset.id), i=ids.indexOf(g.dataset.grip), j=i+(e.key==='ArrowUp'?-1:1); if(j<0||j>=ids.length)return;
-      [ids[i],ids[j]]=[ids[j],ids[i]]; reorder(ids); commit(); $(`[data-grip="${g.dataset.grip}"]`)?.focus(); };
-  });
+}
+// Everything you can do with one task.
+function taskSheet(id) {
+  const t=S.tasks.find(x=>x.id===id); if(!t) return;
+  const k=trackOf(t), p=pctOf(t);
+  sheet(t.name,`<p class="muted">${esc([t.category,fmtDate(t.date),fmtTime(t.time)].filter(Boolean).join(' · '))}</p>${t.desc?`<p>${esc(t.desc)}</p>`:''}${k==='check'?'':bar(p)+`<p class="muted">${esc(progressText(t))}</p>`}
+    <button class="btn primary wide" data-a="task-sheet-toggle" data-id="${t.id}">${t.doneAt?'Mark not done':'Mark done'}</button>
+    ${t.doneAt||k==='check'?'':k==='time'?`<button class="btn wide" data-a="quick-timer" data-id="${t.id}">${S.timer?.taskId===id?(S.timer.running?'Pause timer':'Resume timer'):'Start timer · '+minutesLeft(t)+' min'}</button>`
+      :`<button class="btn wide" data-a="${t.startedAt||p?'task-progress':'t-begin'}" data-id="${t.id}">${t.startedAt||p?'Update progress':'Start'}</button>`}
+    <button class="btn wide" data-a="task-edit" data-id="${t.id}">Edit task</button>`);
 }

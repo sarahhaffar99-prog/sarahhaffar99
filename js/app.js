@@ -72,7 +72,7 @@ function cleanState(d) {
   out.cal={...base.cal,...out.cal}; if(!Array.isArray(out.cal.events)) out.cal.events=[];
   const text=(v,n)=>String(v??'').slice(0,n), safeId=v=>/^[\w@.:-]{1,220}$/.test(v);
   out.cal.imported=(Array.isArray(out.cal.imported)?out.cal.imported:[]).filter(e=>e&&Number.isFinite(+e.start)).slice(-2000).map(e=>({uid:text(e.uid,230).replace(/[<>"'&]/g,'_'),base:text(e.base,230),rid:+e.rid||0,title:text(e.title,200),where:text(e.where,200),start:+e.start,len:Math.max(0,+e.len||0),allDay:!!e.allDay,rrule:text(e.rrule,300),ex:Array.isArray(e.ex)?e.ex.map(Number):[],busy:e.busy!==false}));
-  out.notes=out.notes.filter(n=>n&&safeId(n.id)).map(n=>({id:n.id,title:text(n.title,120),body:text(n.body,20000),cat:NOTE_CATS.includes(n.cat)?n.cat:'Other',pinned:!!n.pinned,fav:!!n.fav,created:+n.created||Date.now(),edited:+n.edited||+n.created||Date.now()}));
+  out.notes=out.notes.filter(n=>n&&safeId(n.id)).map(n=>({id:n.id,title:text(n.title,120),body:text(n.body,20000),items:(Array.isArray(n.items)?n.items:[]).filter(i=>i&&safeId(i.id)).slice(0,500).map(i=>({id:i.id,text:text(i.text,300),done:!!i.done})),color:['pink','lav','cream','blue'].includes(n.color)?n.color:'',cat:NOTE_CATS.includes(n.cat)?n.cat:'Other',pinned:!!n.pinned,fav:!!n.fav,created:+n.created||Date.now(),edited:+n.edited||+n.created||Date.now()}));
   for (const k of ['taste','ach','xpDays']) if (!out[k]||typeof out[k]!=='object'||Array.isArray(out[k])) out[k]={};
   for (const k in out.taste) if (!safeId(k)||![1,-1].includes(out.taste[k])) delete out.taste[k];
   for (const k in out.ach) { if (!achById(k)||!(+out.ach[k]>0)) delete out.ach[k]; else out.ach[k]=+out.ach[k]; }
@@ -164,9 +164,7 @@ const byId=(l,id)=>l.find(x=>x.id===id);
 const ACTIONS={
   close:()=>closeSheet(), go:(id,v)=>go(v), more:moreSheet, back:()=>history.length>1?history.back():go('#home'),
   score:scoreSheet, 'home-day':(id,v)=>{homeDay=v;render();},
-  'task-filters':()=>{ const v=taskView; if(showFilters||v.q||v.cat||v.prio||v.st||['overdue','recurring'].includes(v.tab)) { showFilters=false; Object.assign(v,{q:'',cat:'',prio:'',st:''}); if(['overdue','recurring'].includes(v.tab)) v.tab='today'; } else showFilters=true; render(); },
-  'task-clear':()=>{ Object.assign(taskView,{tab:'today',q:'',cat:'',prio:'',st:''}); render(); },
-  'task-progress':id=>progressSheet(id), ov:(id,v)=>{taskView={...taskView,tab:v,st:id||'',q:'',cat:'',prio:''};go('#tasks');},
+  'task-progress':id=>progressSheet(id), ov:(id,v)=>{taskView={date:'',f:v==='done'?'done':v==='overdue'?'overdue':id==='going'?'prog':'every',q:'',search:false};go('#tasks');},
   pray:(id,v)=>{const p=S.prayers[dkey()]||={}; p[v]=!p[v]; commit();},
   quran:(id,v)=>bump(S.quran,+v), water:(id,v)=>bump(S.water,+v),
   reading:(id,v)=>bump(S.reading,+v), sleep:(id,v)=>bump(S.sleep,+v),
@@ -192,12 +190,16 @@ const ACTIONS={
   't-reset-timer':()=>{const t=S.timer; t.elapsed=0; t.running=false; t.rang=false; commit('Timer reset');},
   't-duration':durationSheet, 't-stop':stopTimer,
   'ics-export':exportAllICS, 'ics-clear':()=>confirmSheet('Remove imported events?','Your calendar files and other calendars are not changed.','Remove',()=>{S.cal.imported=[];commit('Removed');}),
-  'ev-new':()=>eventForm(), 'ev-open':id=>eventSheet(id), 'ev-task':id=>{const e=byId(allEvents(),id); taskForm(null,{name:e.title,date:dkey(evStart(e)),time:e.allDay?'':pad(evStart(e).getHours())+':'+pad(evStart(e).getMinutes())});},
+  'ev-new':()=>eventForm(),
+  'cal-day':(id,v)=>{ calSel=v===dkey()?'':v; calShown=''; render(); }, 'cal-month':(id,v)=>{ const d=parseKey((calShown||calDay().slice(0,7))+'-01'); d.setMonth(d.getMonth()+(+v)); calShown=dkey(d).slice(0,7); calSel=calShown===dkey().slice(0,7)?'':calShown+'-01'; render(); },
+  'cal-add':calAdd, 'cal-options':calOptions, 'cal-newtask':()=>closeSheet(()=>taskForm(null,{date:calDay()})), 'cal-newevent':()=>closeSheet(()=>eventForm({date:calDay()})), 'ev-open':id=>eventSheet(id), 'ev-task':id=>{const e=byId(allEvents(),id); taskForm(null,{name:e.title,date:dkey(evStart(e)),time:e.allDay?'':pad(evStart(e).getHours())+':'+pad(evStart(e).getMinutes())});},
   'task-cal':id=>{const t=byId(S.tasks,id); eventForm({title:t.name,date:t.date||dkey(),time:t.time,mins:t.est});},
   'cal-save':()=>{const v=$('[name=cid]').value.trim(); if(v && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) return toast('A client ID ends in .apps.googleusercontent.com'); S.cal.clientId=v; if(v) loadGis().catch(()=>{}); commit(v?'Saved. Now tap Connect.':'Cleared');},
   'cal-connect':()=>connectCalendar(), 'cal-refresh':()=>token()?syncCalendar(true):connectCalendar(), 'cal-off':()=>confirmSheet('Disconnect calendar?','Saved events are removed from NextMark. Your Google Calendar is not changed.','Disconnect',disconnectCalendar),
-  'task-new':()=>taskForm(null,{date:dkey()}), 'task-edit':id=>taskForm(id), 'task-toggle':id=>toggleTask(id),
-  'task-tab':(id,v)=>{taskView.tab=v;render();}, 'task-st':(id,v)=>{taskView.st=v;render();},
+  'task-new':()=>taskForm(null,{date:location.hash==='#tasks'?viewDay():dkey()}), 'task-edit':id=>taskForm(id), 'task-toggle':id=>toggleTask(id),
+  'task-day':(id,v)=>{ taskView.date=v===dkey()?'':v; if(['overdue','repeat','every'].includes(taskView.f)) taskView.f='all'; render(); }, 'task-filter':(id,v)=>{taskView.f=v;render();},
+  'task-search':()=>{ taskView.search=!taskView.search; if(!taskView.search) taskView.q=''; render(); if(taskView.search) $('#tsearch').focus(); },
+  'task-open':id=>taskSheet(id), 'task-sheet-toggle':id=>closeSheet(()=>toggleTask(id)),
   'task-del':id=>removeItem('tasks',id), 'task-swipe-del':id=>removeItem('tasks',id), recap:()=>recapSheet(),
   'rem-new':()=>reminderForm(), 'rem-edit':id=>reminderForm(id), 'rem-act':(id,v)=>remAction(id,v), 'rem-cal':id=>calendarSheet(id), 'notif-on':()=>askNotifications(true), 'push-on':()=>pushTurnOn(), 'push-off':()=>pushTurnOff(),
   'rem-power':id=>{const r=byId(S.reminders,id); r.enabled=!r.enabled; if(r.enabled){ schedule(r); if(!r.next){r.enabled=false; return reminderForm(id);} } commit(r.enabled?'Reminder on':'Reminder off');},
@@ -248,7 +250,7 @@ const ACTIONS={
   backup:()=>{S.meta.backupAt=Date.now(); save(); setTimeout(render);download('nextmark-backup-'+dkey()+'.json',JSON.stringify({...S,exportedAt:Date.now(),cal:{...S.cal,connected:false,events:[],synced:0}},null,1),'application/json');toast('Backup downloaded');},
   snap:async()=>{ const c=await DB.get('snapshot')||await DB.get('preupdate'); if(!c) return toast('No safety copy yet. One is made before an update or a restore.'); download('nextmark-safety-copy.json',JSON.stringify(c),'application/json'); toast('Safety copy downloaded'); },
   tour:(id,v)=>{ if(+v<0) return closeSheet(); tour(+v); }, 'garden-bg':(id,v)=>{ S.settings.gardenBg=v; commit(); }, 'garden-fx':(id,v)=>{ S.settings.gardenFx=v; commit(); },
-  ...NOTE_ACTIONS, ...PLAN_ACTIONS, ...SYNC_ACTIONS,
+  'badge-open':id=>badgeSheet(id), ...NOTE_ACTIONS, ...PLAN_ACTIONS, ...SYNC_ACTIONS,
   csv:()=>download('nextmark-tasks.csv','\ufeff'+csv(),'text/csv'),
   reset:()=>confirmSheet('Reset everything?','Everything on this device will be permanently erased and you will be signed out of sync. A synced copy online is not deleted (use Delete my cloud data on the Sync screen first). Back up first if unsure.','Erase everything',async()=>{await pushTurnOff(true);await signOutSync();S=DEFAULTS();S.meta.v2=true;S.meta.setup=true;store.set(null);await DB.set(null,'snapshot');await DB.set(null,'preupdate');Q=REC=null;applyTheme();commit('All data erased on this device');go('#home');}),
   install:async()=>{installEvt.prompt();await installEvt.userChoice;installEvt=null;render();}

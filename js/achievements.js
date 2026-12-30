@@ -7,11 +7,11 @@ const triedCount = () => new Set(S.history.filter(h=>h.actId).map(h=>h.actId)).s
 const milestonesDone = () => S.goals.reduce((n,g)=>n+g.milestones.filter(m=>m.done).length,0);
 // [id, tier, icon, title, requirement, target, current value]
 const ACHIEVEMENTS=[
-  ['first-task','bronze','trophy','First step','Finish 1 task',1,()=>doneCount()],
+  ['first-task','bronze','bolt','First step','Finish 1 task',1,()=>doneCount()],
   ['task-10','silver','tasks','Getting things done','Finish 10 tasks',10,()=>doneCount()],
-  ['task-50','gold','tasks','Reliable','Finish 50 tasks',50,()=>doneCount()],
+  ['task-50','gold','trophy','Reliable','Finish 50 tasks',50,()=>doneCount()],
   ['task-150','platinum','trophy','Task master','Finish 150 tasks',150,()=>doneCount()],
-  ['task-500','legendary','trophy','Unstoppable','Finish 500 tasks',500,()=>doneCount()],
+  ['task-500','legendary','crown','Unstoppable','Finish 500 tasks',500,()=>doneCount()],
   ['check-1','bronze','leaf','Planted','Check in a habit once',1,()=>checkins()],
   ['streak-7','silver','habits','One strong week','Reach a 7-day habit streak',7,bestStreak],
   ['streak-30','gold','habits','A month of showing up','Reach a 30-day habit streak',30,bestStreak],
@@ -39,7 +39,29 @@ function awardAchievements() {
   for (const a of ACHIEVEMENTS) if (S.ach[a.id]) S.xp['ach:'+a.id]=TIERS[a.tier].xp;
   return fresh;
 }
-const medal = (a,got=true) => `<span class="medal t-${a.tier} ${got?'':'locked'}">${icon(got?a.icon:'lock')}</span>`;
+// Badge artwork: the shape shows the tier, the enamel colour shows what it is for, and the dots count the rank.
+const FAMILIES=[
+  ['Tasks',['#ff8fc4','#c9246e'],['first-task','task-10','task-50','task-150','task-500']],
+  ['Habits',['#6fe0c0','#14806f'],['check-1','streak-7','streak-30','streak-100']],
+  ['Focus',['#8fc0ff','#3b4fc4'],['focus-1','focus-300','focus-1500']],
+  ['Discovering',['#ffb27a','#d2452f'],['act-5','min-100','try-25']],
+  ['Quests and goals',['#d79bff','#6a25b8'],['quest-10','quest-100','mile-1','goal-1']],
+  ['Levels',['#f48ae0','#8a2390'],['level-5','level-20']]
+];
+// Flat medals: bronze is a circle, silver and gold are hexagons, the top tiers are shields.
+const METAL={bronze:['#f7c9a4','#b0653a'],silver:['#dfe6f4','#7886b8'],gold:['#ffd76a','#e8991f'],platinum:['#c9efff','#4f93c4'],legendary:['#f0c6ff','#8a3fc4']};
+const HEX='M50 4 90 27V73L50 96 10 73V27Z', SHIELD='M50 4 64 13 88 14V50C88 74 71 88 50 97 29 88 12 74 12 50V14L36 13Z';
+const badgePath = t => t==='bronze'?'M50 4a46 46 0 1 1-.1 0Z':t==='silver'||t==='gold'?HEX:SHIELD;
+const SOLID=new Set(['star','heart','bolt','crown','leaf','trophy','lock','sparkle']);
+function badgeArt(a,got=true,ribbon=false) {
+  const [rim,core]=METAL[a.tier], d=badgePath(a.tier), name=!got&&!achValue(a)&&a.tier!=='legendary'?'lock':a.icon, solid=SOLID.has(name);
+  const ink=got?'#fff':'var(--lockink)';
+  const sym=`<g transform="translate(50 50) scale(2) translate(-12 -12)" fill="${solid?ink:'none'}" stroke="${ink}" stroke-width="${solid?1.2:2}" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]||ICON_PATHS.star}</g>`;
+  const body=got?`<path d="${d}" fill="${rim}" stroke="${rim}" stroke-width="4" stroke-linejoin="round"/><path d="${d}" fill="${core}" transform="translate(50 50) scale(.76) translate(-50 -50)"/>`
+    :`<path d="${d}" fill="var(--lockfill)" stroke="var(--lockink)" stroke-width="3.5" stroke-dasharray="7 5" stroke-linejoin="round"/>`;
+  return `<svg class="bart ${got?'':'locked'}" viewBox="0 0 100 ${ribbon?124:100}" aria-hidden="true">${ribbon?'<path d="M28 74 14 118l17-5 11 11 10-44z" fill="#d6317f"/><path d="M72 74 86 118l-17-5-11 11-10-44z" fill="#8a3fc4"/>':''}${body}${sym}</svg>`;
+}
+const medal = (a,got=true) => `<span class="medal">${badgeArt(a,got)}</span>`;
 // Shows one celebration at a time, and waits while another sheet is open.
 function showCelebration() {
   if (!celebrateQueue.length || $('#sheet') || document.activeElement?.matches('input,textarea,select')) return;
@@ -50,21 +72,31 @@ function showCelebration() {
   if (big) confetti();
   if (S.settings.sound && navigator.userActivation?.hasBeenActive!==false) navigator.vibrate?.(a.tier==='legendary'?[60,50,60,50,160]:[40,60,90]);
 }
-const achCard = a => { const got=S.ach[a.id], v=got?a.target:achValue(a), t=TIERS[a.tier];
-  return `<div class="card achcard t-${a.tier} ${got?'got':''}">${medal(a,!!got)}<div class="grow"><b>${esc(a.title)}</b><small>${t.name} · ${t.rarity} · ${t.xp} XP</small><small>${esc(a.req)}</small>${got?`<small>Unlocked ${shortDate(got)}</small>`:`${bar(Math.round(v/a.target*100))}<small>${v} of ${a.target}</small>`}</div></div>`; };
+const pctTo = a => Math.round(achValue(a)/a.target*100);
+const toGo = a => { const n=a.target-achValue(a), unit=a.id.startsWith('streak')?'day':a.id.startsWith('focus-')&&a.target>1?'minute':a.id.startsWith('task')||a.id==='first-task'?'task':a.id.startsWith('level')?'level':'';
+  return unit?`${n} ${unit}${n===1?'':'s'} to go`:`${n} to go`; };
+const earnedLine = a => a.req.replace(/^Finish /,'You finished ').replace(/^Reach /,'You reached ').replace(/^Do /,'You did ').replace(/^Complete /,'You completed ').replace(/^Record /,'You recorded ').replace(/^Try /,'You tried ').replace(/^Focus /,'You focused ').replace(/^Check in /,'You checked in ').replace(/^Take /,'You took ');
+const achTile = a => { const got=S.ach[a.id], v=achValue(a);
+  return `<button class="btile ${got?'got':''}" data-a="badge-open" data-id="${a.id}" aria-label="${esc(a.title)}, ${got?'earned':'locked, '+v+' of '+a.target}">${badgeArt(a,!!got)}<span>${esc(a.title)}${!got&&v&&a.target>1?` ${v}/${a.target}`:''}</span></button>`; };
+function badgeSheet(id) {
+  const a=achById(id); if(!a) return; const got=S.ach[a.id], t=TIERS[a.tier];
+  sheet(a.title,`<div class="done-pop"><div class="bstage">${badgeArt(a,!!got,!!got)}</div><p class="eyebrow">${t.name} · ${t.rarity}</p><h3>${esc(a.req)}</h3>
+    ${got?`<p class="muted">Earned ${new Date(got).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})} · +${t.xp} XP</p>`:`${bar(pctTo(a))}<p class="muted">${achValue(a)} of ${a.target}. ${toGo(a)} for +${t.xp} XP.</p>`}</div>`);
+}
 function viewAchievements() {
-  const got=ACHIEVEMENTS.filter(a=>S.ach[a.id]).sort((a,b)=>S.ach[b.id]-S.ach[a.id]);
-  const locked=ACHIEVEMENTS.filter(a=>!S.ach[a.id]).sort((a,b)=>achValue(b)/b.target-achValue(a)/a.target);
-  return `<div class="stats card"><div><b>${got.length}</b><small>earned</small></div><div><b>${locked.length}</b><small>locked</small></div><div><b>${got.reduce((n,a)=>n+TIERS[a.tier].xp,0)}</b><small>XP from badges</small></div></div>
-  ${locked.length?`<h3>Next badge</h3>${achCard(locked[0])}`:''}
-  <h3>Recently unlocked</h3>${got.length?got.slice(0,3).map(achCard).join(''):'<p class="muted">Your first badge is one task away.</p>'}
-  ${got.length>3?`<h3>All earned</h3>${got.slice(3).map(achCard).join('')}`:''}
-  <h3>Locked</h3>${locked.slice(1).map(achCard).join('')||'<p class="muted">You have everything.</p>'}`;
+  const rank=a=>Object.keys(TIERS).indexOf(a.tier);
+  const got=ACHIEVEMENTS.filter(a=>S.ach[a.id]).sort((a,b)=>S.ach[b.id]-S.ach[a.id]||rank(b)-rank(a));
+  const locked=ACHIEVEMENTS.filter(a=>!S.ach[a.id]).sort((a,b)=>pctTo(b)-pctTo(a)||rank(a)-rank(b));
+  const top=got[0], next=locked[0];
+  return `<div class="bhead"><button class="round sm" data-a="back" aria-label="Back">${icon('back')}</button><h1>My badges</h1><small>${got.length} of ${ACHIEVEMENTS.length}</small></div>
+  ${top?`<button class="bfeat" data-a="badge-open" data-id="${top.id}">${badgeArt(top,true,true)}<span><em class="t-${top.tier}">Newest · ${TIERS[top.tier].name}</em><b>${esc(top.title)}</b><small>${esc(earnedLine(top))}</small><strong>+${TIERS[top.tier].xp} XP</strong></span></button>`:''}
+  ${next?`<button class="bnext" data-a="badge-open" data-id="${next.id}"><span class="row between"><b>Next: ${esc(next.title)}</b><em>${toGo(next)}</em></span>${bar(pctTo(next))}</button>`:''}
+  <h3>Collection</h3><div class="bshelf">${[...got,...locked].map(achTile).join('')}</div>`;
 }
 function badgesWidget(L) {
   const got=ACHIEVEMENTS.filter(a=>S.ach[a.id]).sort((a,b)=>S.ach[b.id]-S.ach[a.id]);
   const show=[...got,...ACHIEVEMENTS.filter(a=>!S.ach[a.id])].slice(0,L?8:4);
-  return wcard(`Badges · ${got.length}/${ACHIEVEMENTS.length}`,`<button class="badgebtn" data-a="go" data-v="#achievements" aria-label="Open the achievement collection"><span class="badges">${show.map(a=>`<span class="${S.ach[a.id]?'got':''}">${medal(a,true)}${L?`<small>${esc(a.title)}</small>`:''}</span>`).join('')}</span></button>`,'','#achievements');
+  return wcard(`Badges · ${got.length}/${ACHIEVEMENTS.length}`,`<button class="badgebtn" data-a="go" data-v="#achievements" aria-label="Open the achievement collection"><span class="badges">${show.map(a=>`<span>${medal(a,!!S.ach[a.id])}${L?`<small>${esc(a.title)}</small>`:''}</span>`).join('')}</span></button>`,'','#achievements');
 }
 
 // ---------- garden: flowers for finished tasks, decorations for badges ----------

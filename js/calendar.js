@@ -108,11 +108,36 @@ function eventSheet(id) {
     ${e.link?`<a class="btn wide" href="${esc(e.link)}" target="_blank" rel="noopener">Open or edit in Google Calendar</a>`:''}
     <button class="btn primary wide" data-a="ev-task" data-id="${esc(e.id)}">Make a task from this</button>`);
 }
-function wireCalendar() {}
+let calSel='', calShown='';   // chosen day and shown month; '' means today
+const calDay = () => calSel||dkey();
+function dayEntries(k) {
+  const out=[];
+  for (const e of eventsOn(k)) out.push({kind:'ev',id:e.id,a:'ev-open',title:e.title,time:e.allDay?'':dkey(evStart(e))===k?fmtTime(pad(evStart(e).getHours())+':'+pad(evStart(e).getMinutes())):'',sort:e.allDay?'00:00':pad(evStart(e).getHours())+':'+pad(evStart(e).getMinutes())});
+  for (const t of S.tasks) if (t.date===k) out.push({kind:'task',id:t.id,a:'task-open',title:t.name,time:fmtTime(t.time),sort:t.time||'99:99',done:!!t.doneAt});
+  for (const r of S.reminders) { const at=!r.auto&&dueAt(r); if (at&&dkey(new Date(at))===k) { const d=new Date(at), hm=pad(d.getHours())+':'+pad(d.getMinutes()); out.push({kind:'rem',id:r.id,a:'rem-edit',title:r.title,time:fmtTime(hm),sort:hm}); } }
+  return out.sort((a,b)=>a.sort.localeCompare(b.sort));
+}
 function viewCalendar() {
   if (googleId()) loadGis().catch(()=>{});
-  const c=S.cal, upcoming=allEvents().filter(e=>evEnd(e)>new Date()).slice(0,30);
-  const setup=APP_GOOGLE_CLIENT_ID?`<div class="card"><h3>Google Calendar (optional)</h3><p class="muted">See your events here and add new ones.</p><button class="btn primary wide" data-a="cal-connect">Sign in with Google</button></div>`:`<div class="card"><h3>Google Calendar (optional)</h3><p class="muted">NextMark works fully without it.</p><details ${c.clientId?'open':''}><summary>Advanced setup, about 10 minutes on a computer</summary>
+  const sel=calDay(), month=calShown||sel.slice(0,7), first=parseKey(month+'-01'), lead=(first.getDay()+6)%7;
+  const count=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(), cells=Math.ceil((lead+count)/7)*7;
+  const grid=Array.from({length:cells},(_,i)=>{ const day=addDays(first,i-lead), k=dkey(day), l=dayEntries(k);
+    return `<button class="cday ${k.slice(0,7)===month?'':'out'} ${k===sel?'sel':''} ${k===dkey()?'today':''}" data-a="cal-day" data-v="${k}" aria-pressed="${k===sel}" aria-label="${esc(day.toLocaleDateString(undefined,{month:'long',day:'numeric'}))}, ${l.length} planned"><b>${day.getDate()}</b>${l.slice(0,l.length>2?1:2).map(x=>`<span class="k-${x.kind}">${esc(x.title.split(/\s+/)[0])}</span>`).join('')}${l.length>2?`<em>+${l.length-1}</em>`:''}</button>`; }).join('');
+  const list=dayEntries(sel);
+  return `<div class="calpage">
+  <div class="phead left"><h1>${esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</h1><button class="round" data-a="cal-month" data-v="-1" aria-label="Previous month">${icon('back')}</button><button class="round flip" data-a="cal-month" data-v="1" aria-label="Next month">${icon('back')}</button></div>
+  <div class="cgrid"><div class="cwd">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<small>${d}</small>`).join('')}</div><div class="cdays">${grid}</div></div>
+  <div class="row between calhead"><h3>${esc(parseKey(sel).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h3><button class="link" data-a="cal-options">${S.cal.connected?'Calendar settings':'Sync calendar'}</button></div>
+  <div class="cagenda">${list.map(x=>`<button class="ag k-${x.kind} ${x.done?'done':''}" data-a="${x.a}" data-id="${esc(x.id)}"><span>${esc(x.title)}</span><small>${esc(x.time||(x.kind==='ev'?'All day':''))}</small></button>`).join('')||'<p class="muted">Nothing planned. Tap + to add something.</p>'}</div>
+  <button class="pfab" data-a="cal-add" aria-label="Add to this day">${icon('plus')}</button></div>`;
+}
+function wireCalendar() {}
+function calAdd() {
+  sheet('Add to '+fmtDate(calDay()),`<button class="btn primary wide" data-a="cal-newtask">New task</button><button class="btn wide" data-a="cal-newevent">New calendar event</button>`);
+}
+function calOptions() {
+  const c=S.cal;
+  const setup=APP_GOOGLE_CLIENT_ID?`<p class="muted">See your Google Calendar events here and add new ones.</p><button class="btn primary wide" data-a="cal-connect">Sign in with Google</button>`:`<p class="muted">NextMark works fully without Google Calendar.</p><details ${c.clientId?'open':''}><summary>Advanced setup, about 10 minutes on a computer</summary>
     <ol class="steps"><li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> and create a project.</li>
     <li>Search for <b>Google Calendar API</b> and tap <b>Enable</b>.</li>
     <li>In <b>Google Auth Platform</b>, fill in Branding, choose <b>External</b>, then under Audience add your Gmail as a test user.</li>
@@ -120,9 +145,6 @@ function viewCalendar() {
     <li>In <b>Authorized JavaScript origins</b> add exactly: <code>${esc(location.origin)}</code></li>
     <li>Copy the client ID and paste it below.</li></ol>
     ${f.text('cid','Client ID',c.clientId,'placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false"')}<button class="btn wide" data-a="cal-save">Save client ID</button>
-    ${c.clientId?'<button class="btn primary wide" data-a="cal-connect">Connect my calendar</button><p class="muted">Google may warn that the app is unverified. It is your own project.</p>':''}</details></div>`;
-  return `<button class="btn primary wide big" data-a="ev-new">${icon('plus')} Add event</button>
-  ${c.connected?`<div class="card row between wrap"><small>${c.synced?'Updated '+fmtWhen(c.synced):'Not updated yet'}</small><button class="btn small" data-a="cal-refresh">Refresh</button><button class="btn small" data-a="cal-off">Disconnect</button></div>
-    ${upcoming.length?upcoming.map(eventRow).join(''):empty('calendar','No upcoming events.')}`:upcoming.map(eventRow).join('')+setup}
-  ${calendarFilesCard()}`;
+    ${c.clientId?'<button class="btn primary wide" data-a="cal-connect">Connect my calendar</button><p class="muted">Google may warn that the app is unverified. It is your own project.</p>':''}</details>`;
+  sheet('Google Calendar',(c.connected?`<p class="muted">${c.synced?'Updated '+fmtWhen(c.synced):'Not updated yet'}</p><button class="btn primary wide" data-a="cal-refresh">Refresh</button><button class="btn wide" data-a="cal-off">Disconnect</button>`:setup)+calendarFilesCard());
 }
