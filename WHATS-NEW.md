@@ -1,5 +1,17 @@
 # What changed in this version
 
+## New screens
+- **Tasks:** date strip, swipeable "In progress" cards, filters and status labels. Tap a card for timer, progress and edit; tap its label to mark it done. Drag-to-reorder was removed (tasks are sorted by date and time); swiping still works.
+- **Calendar:** month grid and the chosen day on one screen, with tasks, events and reminders.
+- **Notes:** thumbnail grid, checklists (tick, drag to reorder, untick all), note colors and sharing.
+- **Badges:** new medal artwork and collection screen.
+
+Update every synced device before editing notes: an older copy of the app does not know about checklists and can drop them.
+
+---
+
+# Earlier changes
+
 ## Easier Google sign-in (for publishing)
 
 Put your own Google client ID once in `js/config.js`. Users then see only a “Sign in with Google” button for Calendar and sync. Your web address must be listed as an authorized JavaScript origin for that ID, and both the Calendar API and Drive API must be enabled. Until Google verifies the app, users see a warning and the number of users is limited.
