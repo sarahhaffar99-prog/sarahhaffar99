@@ -562,3 +562,61 @@ body[data-page=note].timing #pill{bottom:calc(92px + env(safe-area-inset-bottom)
 .calpage .calhead{padding-right:76px}
 #banner{position:fixed;z-index:35;left:12px;right:12px;margin:0 auto;max-width:420px;top:calc(10px + env(safe-area-inset-top));background:#3a1754;color:#fff;border:0;border-radius:16px;padding:12px 16px;font:inherit;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(40,10,70,.3);animation:fade .25s ease}
 .shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.shortcuts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px;border-radius:18px;border:1px solid var(--line);background:var(--card);box-shadow:var(--glass);color:var(--text,inherit);font:inherit;font-size:.82rem;font-weight:700}.shortcuts .ic{width:24px;height:24px}
+
+/* Blue theme: every pink and purple colour swapped */
+:root[data-theme][data-accent=blue]{--grad:linear-gradient(135deg,#1f5fc4,#1686b0);--hero:linear-gradient(135deg,rgba(31,95,196,.93),rgba(22,134,176,.93));--pink:#1f6fd0;--pink2:#7cc4ff;--aqua:#4fb6d8;--blue:#2f7fe0}
+:root[data-theme=light][data-accent=blue]{--bg:#c9ddf5;--solid:#e6f0fc;--text:#0f2547;--muted:#3b5273;--accent:#164f9e;--accent2:#2668b8;--ink:#164f9e;
+ --page:radial-gradient(75% 40% at 100% 8%,#8fbdf0,transparent 75%),radial-gradient(80% 45% at 0% 55%,#94a9ea,transparent 75%),radial-gradient(70% 35% at 80% 100%,#93d3e8,transparent 75%),linear-gradient(170deg,#c9ddf5,#c2dcef)}
+:root[data-theme=dark][data-accent=blue]{--bg:#0b1730;--solid:#152a4f;--text:#edf5ff;--muted:#b4c8e6;--accent:#8cc8ff;--accent2:#7fb4f5;--ink:#8cc8ff;--nav:rgba(18,38,72,.72);
+ --page:radial-gradient(70% 38% at 100% 8%,#14508c,transparent 75%),radial-gradient(80% 45% at 0% 55%,#27398f,transparent 75%),radial-gradient(70% 35% at 80% 100%,#0f5f78,transparent 75%),#0b1730}
+:root[data-accent=blue] .btn.primary,:root[data-accent=blue] .fab,:root[data-accent=blue] .next{box-shadow:0 10px 22px rgba(31,95,196,.3),inset 0 2px 0 rgba(255,255,255,.3)}
+:root[data-accent=blue] .next .btn,:root[data-accent=blue] .next .round,:root[data-accent=blue] .tile .round{color:#164f9e}
+:root[data-accent=blue] #toast,:root[data-accent=blue] #pill,:root[data-accent=blue] #banner{background:#122d57}
+:root[data-accent=blue] #toast.undo button{color:#122d57}
+:root[data-accent=blue] .cday .k-task{background:#1f6fd0}:root[data-accent=blue] .cday .k-ev{background:#5a4fd0}:root[data-accent=blue] .cday .k-rem{background:#0f9d8f}
+:root[data-accent=blue] .cday.sel{background:rgba(31,95,196,.14)}
+:root[data-accent=blue] .nfabs .nlist{color:#164f9e}
+:root[data-accent=blue] .tpill.p-todo,:root[data-accent=blue] .tpill.p-prog{background:#d7e9ff;color:#123f80}
+:root[data-accent=blue] .cagenda .k-task,:root[data-accent=blue] .cagenda .k-task::before{border-color:#1f6fd0}
+:root[data-accent=blue] .cday,:root[data-accent=blue] .nfoot,:root[data-accent=blue] .cgroup{border-top-color:rgba(31,95,196,.16)}
+:root[data-accent=blue] .ag.k-task::before{background:#1f6fd0}:root[data-accent=blue] .ag.k-ev::before{background:#5a4fd0}:root[data-accent=blue] .ag.k-rem::before{background:#0f9d8f}
+
+/* Green theme: every pink and purple colour swapped */
+:root[data-theme][data-accent=green]{--grad:linear-gradient(135deg,#146c4a,#0f766e);--hero:linear-gradient(135deg,rgba(20,108,74,.93),rgba(15,118,110,.93));--pink:#146c4a;--pink2:#7fe0b4;--aqua:#0f766e;--blue:#0f766e}
+:root[data-theme=light][data-accent=green]{--bg:#cdeadb;--solid:#cdeadb;--text:#0f2e22;--muted:#355c4c;--accent:#10603f;--accent2:#1c7a55;--ink:#10603f;
+ --page:radial-gradient(75% 40% at 100% 8%,#8fd8b4,transparent 75%),radial-gradient(80% 45% at 0% 55%,#a5cfc0,transparent 75%),radial-gradient(70% 35% at 80% 100%,#c4e6a0,transparent 75%),linear-gradient(170deg,#cdeadb,#c2e3d8)}
+:root[data-theme=dark][data-accent=green]{--bg:#0a1f17;--solid:#103a2a;--text:#f6f6f4;--muted:#b3d8c7;--accent:#7fe0b4;--accent2:#7fe0b4;--ink:#7fe0b4;--nav:rgba(16,58,42,.72);
+ --page:radial-gradient(70% 38% at 100% 8%,#146045,transparent 75%),radial-gradient(80% 45% at 0% 55%,#0f5a52,transparent 75%),radial-gradient(70% 35% at 80% 100%,#3d5f1f,transparent 75%),#0a1f17}
+:root[data-accent=green] .btn.primary,:root[data-accent=green] .fab,:root[data-accent=green] .next{box-shadow:0 10px 22px rgba(20,108,74,.3),inset 0 2px 0 rgba(255,255,255,.3)}
+:root[data-accent=green] .next .btn,:root[data-accent=green] .next .round,:root[data-accent=green] .tile .round{color:#10603f}
+:root[data-accent=green] #toast,:root[data-accent=green] #pill,:root[data-accent=green] #banner{background:#103a2a}
+:root[data-accent=green] #toast.undo button{color:#103a2a}
+:root[data-accent=green] .cday .k-task{background:#146c4a}:root[data-accent=green] .cday .k-ev{background:#5a4fd0}:root[data-accent=green] .cday .k-rem{background:#0f9d8f}
+:root[data-accent=green] .cday.sel{background:rgba(20,108,74,.14)}
+:root[data-accent=green] .nfabs .nlist{color:#10603f}
+:root[data-accent=green] .tpill.p-todo,:root[data-accent=green] .tpill.p-prog{background:#d3f0e2;color:#10603f}
+:root[data-accent=green] .cagenda .k-task,:root[data-accent=green] .cagenda .k-task::before{border-color:#146c4a}
+:root[data-accent=green] .cday,:root[data-accent=green] .nfoot,:root[data-accent=green] .cgroup{border-top-color:rgba(20,108,74,.16)}
+:root[data-accent=green] .ag.k-task::before{background:#146c4a}:root[data-accent=green] .ag.k-ev::before{background:#5a4fd0}:root[data-accent=green] .ag.k-rem::before{background:#0f9d8f}
+
+/* Yellow theme: every pink and purple colour swapped */
+:root[data-theme][data-accent=yellow]{--grad:linear-gradient(135deg,#ffdd1f,#ffc800);--hero:linear-gradient(135deg,rgba(255,221,31,.93),rgba(255,200,0,.93));--pink:#d9a400;--pink2:#ffe14d;--aqua:#e0a800;--blue:#c99a00}
+:root[data-theme=light][data-accent=yellow]{--bg:#fff3b0;--solid:#fff3b0;--text:#2e2600;--muted:#5c5020;--accent:#6b5300;--accent2:#7d6200;--ink:#6b5300;
+ --page:radial-gradient(75% 40% at 100% 8%,#ffe34d,transparent 75%),radial-gradient(80% 45% at 0% 55%,#ffd1a0,transparent 75%),radial-gradient(70% 35% at 80% 100%,#fff59a,transparent 75%),linear-gradient(170deg,#fff3b0,#fdeea6)}
+:root[data-theme=dark][data-accent=yellow]{--bg:#191500;--solid:#342c00;--text:#f6f6f4;--muted:#ddd3a4;--accent:#ffe14d;--accent2:#ffe14d;--ink:#ffe14d;--nav:rgba(52,44,0,.72);
+ --page:radial-gradient(70% 38% at 100% 8%,#6b5a00,transparent 75%),radial-gradient(80% 45% at 0% 55%,#6b4300,transparent 75%),radial-gradient(70% 35% at 80% 100%,#56600a,transparent 75%),#191500}
+:root[data-accent=yellow] .btn.primary,:root[data-accent=yellow] .fab,:root[data-accent=yellow] .next{box-shadow:0 10px 22px rgba(255,221,31,.3),inset 0 2px 0 rgba(255,255,255,.3)}
+:root[data-accent=yellow] .next .btn,:root[data-accent=yellow] .next .round,:root[data-accent=yellow] .tile .round{color:#6b5300}
+:root[data-accent=yellow] #toast,:root[data-accent=yellow] #pill,:root[data-accent=yellow] #banner{background:#342c00}
+:root[data-accent=yellow] #toast.undo button{color:#342c00}
+:root[data-accent=yellow] .cday .k-task{background:#d9a400}:root[data-accent=yellow] .cday .k-ev{background:#5a4fd0}:root[data-accent=yellow] .cday .k-rem{background:#0f9d8f}
+:root[data-accent=yellow] .cday.sel{background:rgba(255,221,31,.14)}
+:root[data-accent=yellow] .nfabs .nlist{color:#6b5300}
+:root[data-accent=yellow] .tpill.p-todo,:root[data-accent=yellow] .tpill.p-prog{background:#fff0a8;color:#6b5300}
+:root[data-accent=yellow] .cagenda .k-task,:root[data-accent=yellow] .cagenda .k-task::before{border-color:#d9a400}
+:root[data-accent=yellow] .cday,:root[data-accent=yellow] .nfoot,:root[data-accent=yellow] .cgroup{border-top-color:rgba(255,221,31,.16)}
+:root[data-accent=yellow] .ag.k-task::before{background:#d9a400}:root[data-accent=yellow] .ag.k-ev::before{background:#5a4fd0}:root[data-accent=yellow] .ag.k-rem::before{background:#0f9d8f}
+
+:root[data-theme][data-accent=yellow] .btn.primary,:root[data-theme][data-accent=yellow] .fab,:root[data-theme][data-accent=yellow] .chip.on,:root[data-theme][data-accent=yellow] .card .chip.on,:root[data-theme][data-accent=yellow] .panel .chip.on,:root[data-theme][data-accent=yellow] .chip.check:has(:checked),:root[data-theme][data-accent=yellow] .next,:root[data-theme][data-accent=yellow] .prayers .on,:root[data-theme][data-accent=yellow] .faces button.on,:root[data-theme][data-accent=yellow] #tasklist .done .check-btn,:root[data-theme][data-accent=yellow] .done .check-btn,:root[data-theme][data-accent=yellow] .tile.done .round,:root[data-theme][data-accent=yellow] .strip .on,:root[data-theme][data-accent=yellow] nav button.on,:root[data-theme][data-accent=yellow] .done-ring,:root[data-theme][data-accent=yellow] .quest.ok .qd,:root[data-theme][data-accent=yellow] .wtools button.on,:root[data-theme][data-accent=yellow] .rsz,:root[data-theme][data-accent=yellow] .daytick,:root[data-theme][data-accent=yellow] .pfab,:root[data-theme][data-accent=yellow] .dstrip .on,:root[data-theme][data-accent=yellow] .nfabs .nnew,:root[data-theme][data-accent=yellow] .irsz,:root[data-theme][data-accent=yellow] .ntools button.on,:root[data-theme][data-accent=yellow] .ccheck[aria-checked=true]::before{color:#2e2600}
+:root[data-theme][data-accent=yellow] .next :is(h1,h2,h3,p,small),:root[data-theme][data-accent=yellow] .prayers .on i{color:#2e2600}
+:root[data-theme=light][data-accent=yellow] .fav.on .ic{color:#a67c00;fill:#e0a800}

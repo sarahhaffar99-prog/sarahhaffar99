@@ -1,11 +1,12 @@
 const QUOTES=['Small starts beat perfect plans.','You don’t need more time, just the next five minutes.','Done gently is still done.','Curiosity is a better companion than a feed.','Make one thing exist today.','Rest counts when you choose it.','Progress likes to be quiet.','Begin badly, then improve.','Your attention is worth spending well.','One drawer, one page, one walk: it adds up.','Future you will notice.','The first minute is the hardest one.','Look up. Something is happening out there.','Trade one scroll for one story of your own.','Consistency forgives the odd missed day.','Try it before you judge your mood.','Little by little is a real strategy.','Boredom is an open door.','Finish something tiny and feel the click.','Be where your feet are.','You can restart at any hour.','Practice turns “can’t” into “not yet”.','Choose the thing you’ll be glad you did.','A good day can start this afternoon.'];
-const ACCENTS=['orchid','rose','violet'];
+const ACCENTS=['orchid','rose','violet','blue','green','yellow'];
 
 function applyTheme() {
   const t=S.settings.theme, dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const r=document.documentElement; r.dataset.theme=dark?'dark':'light';
   r.dataset.accent=ACCENTS.includes(S.settings.accent)?S.settings.accent:'orchid';
-  $('meta[name=theme-color]').content=dark?'#1d0d27':'#e8c6e4';
+  const bar={blue:['#c9ddf5','#0b1730'],green:['#cdeadb','#0a1f17'],yellow:['#fff3b0','#191500']}[r.dataset.accent]||['#e8c6e4','#1d0d27'];
+  $('meta[name=theme-color]').content=bar[dark?1:0];
 }
 function viewStats(range='week') {
   const days=range==='week'?7:30, start=addDays(parseKey(dkey()),-(days-1));
