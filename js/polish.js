@@ -92,21 +92,12 @@ function maybeDayDone(task) {
   const today=dkey();
   if (!task.doneAt || !task.date || task.date>today || S.meta.dayDone===today) return;
   if (S.tasks.some(t=>!t.doneAt&&t.date&&t.date<=today)) return;
-  let tries=0;
-  setTimeout(function show() {
+  setTimeout(()=>{
     if (S.meta.dayDone===today || S.tasks.some(t=>!t.doneAt&&t.date&&t.date<=today)) return;   // already shown, or undone
-    if ($('#sheet')) { if (++tries<60) setTimeout(show,1000); return; }   // wait for an achievement or other sheet to be closed
-    const first=!S.meta.dayDone; S.meta.dayDone=today; save();
-    const n=S.tasks.filter(t=>t.doneAt&&dkey(new Date(t.doneAt))===today).length, streak=taskStreak();
-    // The big moment is for milestones: the first day ever, 3 and 7 days in a row, then every 7 after that.
-    if (!first && streak!==3 && !(streak && streak%7===0)) {
-      const t=$('#toast'); if (t.classList.contains('undo')) t.firstChild.textContent='Day complete ✓ '; else toast('Day complete ✓');   // keep Undo if it is showing
-      return;
-    }
-    confetti();
-    sheet('Day complete',`<div class="daydone"><div class="daytick">✓</div><h3>You finished everything for today</h3>
-      <p>${n} ${n===1?'task':'tasks'} done${streak>1?` · ${streak} days in a row`:''}</p></div>
-      <button class="btn primary wide" data-a="close">Lovely</button><button class="btn wide" data-a="go" data-v="#week">See my week</button>`);
+    S.meta.dayDone=today; save();
+    const streak=taskStreak();
+    banner('Day complete ✓'+(streak>1?` ${streak} days in a row`:''),'#week');
+    if (streak===3 || (streak && streak%7===0)) confetti();
   },900);
 }
 

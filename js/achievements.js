@@ -62,15 +62,13 @@ function badgeArt(a,got=true,ribbon=false) {
   return `<svg class="bart ${got?'':'locked'}" viewBox="0 0 100 ${ribbon?124:100}" aria-hidden="true">${ribbon?'<path d="M28 74 14 118l17-5 11 11 10-44z" fill="#d6317f"/><path d="M72 74 86 118l-17-5-11 11-10-44z" fill="#8a3fc4"/>':''}${body}${sym}</svg>`;
 }
 const medal = (a,got=true) => `<span class="medal">${badgeArt(a,got)}</span>`;
-// Shows one celebration at a time, and waits while another sheet is open.
+// Announces one new badge at a time in the top banner.
 function showCelebration() {
-  if (!celebrateQueue.length || $('#sheet') || document.activeElement?.matches('input,textarea,select')) return;
-  const a=celebrateQueue.shift(), t=TIERS[a.tier], big=['gold','platinum','legendary'].includes(a.tier);
-  sheet('Achievement unlocked',`<div class="done-pop reveal t-${a.tier}"><div class="halo">${medal(a)}${calm()?'':Array.from({length:big?12:6},(_,i)=>`<i class="spark" style="--r:${i*(big?30:60)}deg;--d:${(i%4)*.12}s"></i>`).join('')}</div>
-    <p class="eyebrow">${t.name} · ${t.rarity}</p><h2>${esc(a.title)}</h2><p>${esc(a.req)}</p><p class="muted">+${t.xp} XP · Unlocked ${new Date(S.ach[a.id]).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})}</p></div>
-    <button class="btn primary wide" data-a="close">${celebrateQueue.length?'Next':'Lovely'}</button><button class="btn wide" data-a="go" data-v="#achievements">See collection</button>`);
-  if (big) confetti();
-  if (S.settings.sound && navigator.userActivation?.hasBeenActive!==false) navigator.vibrate?.(a.tier==='legendary'?[60,50,60,50,160]:[40,60,90]);
+  if (!celebrateQueue.length || bannerBusy) return;
+  const a=celebrateQueue.shift();
+  banner('Badge earned: '+a.title,'#achievements');
+  if (['gold','platinum','legendary'].includes(a.tier)) confetti();
+  if (S.settings.sound && navigator.userActivation?.hasBeenActive!==false) navigator.vibrate?.(40);
 }
 const pctTo = a => Math.round(achValue(a)/a.target*100);
 const toGo = a => { const n=a.target-achValue(a), unit=a.id.startsWith('streak')?'day':a.id.startsWith('focus-')&&a.target>1?'minute':a.id.startsWith('task')||a.id==='first-task'?'task':a.id.startsWith('level')?'level':'';

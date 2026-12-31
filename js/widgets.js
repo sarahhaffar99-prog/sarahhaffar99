@@ -25,17 +25,25 @@ const WIDGETS={
   saved:{name:'Saved for later',xp:220,icon:'heart'}, month:{name:'Month map',xp:330,icon:'calendar'}, reading:{name:'Reading tracker',xp:475,icon:'book'}, sleep:{name:'Sleep log',xp:650,icon:'moon'}
 };
 const unlocked = k => WIDGETS[k].xp===0 || S.unlocked.includes(k);
+// New people see a calm Home. XP, quests, badges and garden appear after 3 finished tasks or check-ins.
+const EXTRA_WIDGETS=['quests','garden','badges','ring'];
+const extrasOn = () => !!S.meta.extras;
+function wakeExtras() {
+  if (extrasOn() || (doneCount()+checkins()<3 && !S.unlocked.length)) return false;
+  S.meta.extras=true; return true;
+}
 // Unlocks are permanent, and a newly unlocked widget goes straight onto the home screen.
 function checkUnlocks() {
-  const had=totalXP(); syncXP(); const badges=awardAchievements(), xp=totalXP(); if(booted&&xp>had) floatXP(xp-had);
+  const had=totalXP(); syncXP(); const badges=awardAchievements(), xp=totalXP(); const woke=wakeExtras(), loud=booted&&extrasOn(); if(loud&&xp>had) floatXP(xp-had);
   // XP gained per day feeds the weekly insights. Undoing something takes it off again.
   if (booted && xp!==had) S.xpDays[dkey()]=(S.xpDays[dkey()]||0)+(xp-had);
-  if (badges.length) { if(booted) celebrateQueue=[...celebrateQueue,...badges].sort((a,b)=>TIERS[b.tier].xp-TIERS[a.tier].xp).slice(0,3); else retro+=badges.length; }   // never a long chain of pop-ups
+  if (badges.length) { if(loud) celebrateQueue=[...celebrateQueue,...badges].sort((a,b)=>TIERS[b.tier].xp-TIERS[a.tier].xp).slice(0,3); else if(!booted) retro+=badges.length; }   // never a long chain of pop-ups
   const fresh=Object.keys(WIDGETS).filter(k=>!unlocked(k)&&xp>=WIDGETS[k].xp);
   for (const k of fresh) { S.unlocked.push(k); }
-  if (fresh.length&&booted&&!badges.length) confetti();
-  if (fresh.length) setTimeout(()=>toast('Unlocked: '+fresh.map(k=>WIDGETS[k].name).join(', ')+'. Add it from Widgets.'),50);
-  return fresh.length?fresh:badges.length?badges:fresh;
+  if (fresh.length&&loud&&!badges.length) confetti();
+  if (woke&&booted) banner('XP, quests and badges are now on Home','#progress');
+  else if (fresh.length&&loud) banner('Unlocked: '+fresh.map(k=>WIDGETS[k].name).join(', ')+'. Add it from Widgets.');
+  return !loud?[]:fresh.length?fresh:badges;
 }
 
 // ---------- task status ----------
@@ -84,7 +92,7 @@ function widgetHTML(key,size) {
 let arranging=false, booted=false;
 const quickAdd = () => `<div class="row create"><button class="btn primary pillbtn" data-a="task-new">${icon('plus')} New task</button><button class="round" data-a="rem-new" aria-label="New reminder">${icon('bell')}</button></div>`;
 function widgetGrid() {
-  const shown=S.settings.widgets.filter(w=>w.on&&WIDGETS[w.key]&&unlocked(w.key));
+  const shown=S.settings.widgets.filter(w=>w.on&&WIDGETS[w.key]&&unlocked(w.key)&&(extrasOn()||!EXTRA_WIDGETS.includes(w.key)));
   return `${shown.some(w=>w.key==='generator')&&!arranging?'':quickAdd()}<div class="wgrid ${arranging?'arranging':''}" id="wgrid">${shown.map(w=>`<div class="wslot ${w.size}" data-key="${w.key}">${arranging?toolsHTML(w):''}
     <div class="wbody" ${arranging?'inert':''}>${widgetHTML(w.key,w.size)}${w.key==='generator'&&!arranging?quickAdd():''}</div>${arranging?handleHTML(w):''}</div>`).join('')}</div>
     ${arranging?'<p class="muted">Hold a widget and drag to move it. Drag the corner, pinch, or tap S, M or L to resize.</p><div class="row"><button class="btn" data-a="w-all">Add all</button><button class="btn" data-a="w-reset">Reset layout</button></div>':''}

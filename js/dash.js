@@ -27,14 +27,27 @@ function scheduleWidget(L) {
   const untimed=S.tasks.filter(t=>!t.doneAt&&t.date===dkey()&&!t.time&&!(S.plan?.date===dkey()&&S.plan.blocks.some(b=>b.taskId===t.id))).length;
   const head=`<div class="nownext"><div><small>Now</small><b>${cur?esc(cur.title):'Nothing scheduled'}</b></div><div><small>Next</small><b>${next?esc(next.title)+' · '+hhmm(next.s):'Nothing else today'}</b></div></div>`;
   const row=x=>`<button class="wrow agenda ${x===cur?'cur':''} ${x.done||(x.e&&x.e<=now)?'past':''}" data-a="${x.a}" data-id="${esc(x.id||'')}" data-v="${x.v||''}"><small>${x.s?hhmm(x.s)+' – '+hhmm(x.e):'All day'} · ${x.kind}</small><span>${esc(x.title)}</span></button>`;
-  const list=L?items:items.filter(x=>x===cur||x===next);
+  const from=Math.max(0,items.findIndex(x=>!x.done&&(!x.e||x.e>now))), max=L?4:2, start=Math.min(from,Math.max(0,items.length-max));
+  const list=items.slice(start,start+max);
   return wcard('Today’s schedule',head+list.map(row).join('')+
-    (untimed?`<p class="muted">${untimed} ${untimed===1?'task':'tasks'} today without a time.</p>`:'')+`<button class="btn small" data-a="go" data-v="#planner">Plan my day</button>`,'','#calendar');
+    (untimed?`<p class="muted">${untimed} ${untimed===1?'task':'tasks'} today without a time.</p>`:'')+`<button class="btn small wide" data-a="go" data-v="#today">Show all${items.length>list.length?' ('+items.length+')':''}</button><button class="btn small wide" data-a="go" data-v="#planner">Plan my day</button>`,'','#today');
 }
 function todayWidget(L) {
   const l=S.tasks.filter(t=>!t.doneAt&&t.date&&t.date<=dkey()).sort((a,b)=>a.order-b.order), show=l.slice(0,L?4:2);
   const rows=show.map(t=>`<li class="item"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="Mark done: ${esc(t.name)}"></button><button class="grow" data-a="task-progress" data-id="${t.id}"><b>${esc(t.name)}</b></button>${trackOf(t)==='check'?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small" data-a="task-progress" data-id="${t.id}">Update</button>`}</li>`).join('');
-  return wcard('Today',(rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Nothing for today. Add one thing you want to do.</p>')+(l.length>show.length?`<p class="muted">${l.length-show.length} more in Tasks.</p>`:'')+'','','#tasks');
+  return wcard('Today',(rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Nothing for today. Add one thing you want to do.</p>')+`<button class="btn small wide" data-a="go" data-v="#today">Show all${l.length>show.length?' ('+l.length+')':''}</button>`,'','#today');
+}
+// The whole day on one page: the timed schedule first, then every other task for today.
+function viewToday() {
+  const now=Date.now(), d=dkey(), items=todayItems(), shown=new Set(items.map(x=>x.id));
+  const rest=S.tasks.filter(t=>!shown.has(t.id) && (t.doneAt ? dkey(new Date(t.doneAt))===d : t.date&&t.date<=d)).sort((a,b)=>(!!a.doneAt-!!b.doneAt)||a.order-b.order);
+  const row=x=>`<button class="wrow agenda ${x.s&&x.s<=now&&x.e>now&&!x.done?'cur':''} ${x.done||(x.e&&x.e<=now)?'past':''}" data-a="${x.a}" data-id="${esc(x.id||'')}" data-v="${x.v||''}"><small>${x.s?hhmm(x.s)+' – '+hhmm(x.e):'All day'} · ${x.kind}</small><span>${esc(x.title)}</span></button>`;
+  const task=t=>`<li class="item ${t.doneAt?'done':''}"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${t.doneAt?'✓':''}</button><button class="grow" data-a="task-open" data-id="${t.id}"><b>${esc(t.name)}</b><small>${t.date&&t.date<d?'From '+esc(fmtDate(t.date)):esc(t.category)}</small></button></li>`;
+  return `<p class="muted center">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>
+  ${items.length?`<h3>Schedule</h3><div class="card">${items.map(row).join('')}</div>`:''}
+  ${rest.length?`<h3>${items.length?'Any time':'Tasks'}</h3><ul class="list card">${rest.map(task).join('')}</ul>`:''}
+  ${items.length||rest.length?'':empty('calendar','Nothing planned today.')}
+  <button class="btn primary wide" data-a="task-new">${icon('plus')} New task</button><button class="btn wide" data-a="go" data-v="#planner">Plan my day</button>`;
 }
 // Strictly after today: tomorrow, the rest of this week, then later deadlines.
 function upcomingGroups() {

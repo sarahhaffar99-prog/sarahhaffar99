@@ -12,7 +12,7 @@ function scoreCard(full) {
 }
 const scoreSheet = () => { const days=[6,5,4,3,2,1,0].map(i=>addDays(parseKey(dkey()),-i));
   sheet('Your productivity score',`${scoreCard(true)}<div class="card"><b>Last 7 days</b>${barChart(days.map(d=>dayScore(S,dkey(d)).score||0),days.map(d=>d.toLocaleDateString(undefined,{weekday:'short'})),'%',100)}</div>
-  <p class="muted">Tasks due count for 50 points, habits for 30 and 30 minutes of activities for 20. If you have no tasks or no habits that day, the others are scaled up. Days you recorded nothing show 0.</p>`); };
+  <p class="muted">Your score comes from the tasks due and your habits. Tasks count a little more (50 to 30). If you have only one of the two that day, it makes up the whole score. Days you recorded nothing show 0.</p>`); };
 
 function dashSection(key) {
   const sel=homeDay||dkey();

@@ -28,7 +28,19 @@ const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON
 const OLD_ICONS={'📖':'book','✏️':'pencil','🌳':'leaf','🎯':'goals','🧹':'folder','🛠️':'tool','📵':'phoneoff','🏃':'run','💧':'drop','🧘':'sparkle','🎨':'palette','🕌':'mosque','🤲':'beads','😴':'moon','🥗':'cup','💬':'chat','🌱':'leaf'};
 const habitIcon = v => icon(OLD_ICONS[v]||v);
 let toastT;
-function toast(m) { const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3200); }
+function toast(m) { const t=$('#toast'); t.textContent=m; t.classList.remove('undo'); t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3200); }
+
+// Small banner at the top. It never blocks the screen; messages take turns.
+const bannerQueue=[]; let bannerBusy=false;
+function banner(text,hash) { bannerQueue.push([text,hash]); if(!bannerBusy) nextBanner(); }
+function nextBanner() {
+  const item=bannerQueue.shift(); bannerBusy=!!item; if(!item) return;
+  const [text,hash]=item, el=document.createElement(hash?'button':'div');
+  el.id='banner'; el.setAttribute('role','status'); el.textContent=text+(hash?' ›':'');
+  let t; const done=()=>{ clearTimeout(t); el.remove(); setTimeout(nextBanner,250); };
+  if (hash) el.onclick=()=>{ done(); go(hash); };
+  document.body.append(el); t=setTimeout(done,3500);
+}
 
 // Bottom sheet. Android's back button closes it.
 function sheet(title, body, onMount) {
@@ -70,7 +82,7 @@ function formSheet(title, html, submit, onMount, extra='') {
     onMount?.(el);
   });
 }
-const fmtDate = k => k ? (k===dkey()?'Today':k===dkey(addDays(new Date(),1))?'Tomorrow':parseKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})) : '';
+const fmtDate = k => k ? (k===dkey()?'Today':k===dkey(addDays(new Date(),1))?'Tomorrow':parseKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(k.slice(0,4)!==dkey().slice(0,4)&&{year:'numeric'})})) : '';
 const fmtTime = t => t ? parseKey(dkey(),t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}) : '';
 const fmtWhen = ms => fmtDate(dkey(new Date(ms)))+', '+new Date(ms).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 const empty = (name,text,btn='') => `<div class="empty"><div>${icon(name)}</div><p>${text}</p>${btn}</div>`;

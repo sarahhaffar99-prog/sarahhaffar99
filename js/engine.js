@@ -170,8 +170,6 @@ function dayScore(S, k) {
   const hs=S.habits.filter(h=>h.log[k]==='done' || (h.start<=k && h.log[k]!=='rest' && habitScheduled(h,parseKey(k))));
   const hd=hs.filter(h=>h.log[k]==='done').length;
   if (hs.length) parts.push({label:'Habits',weight:30,value:hd/hs.length,text:hd+'/'+hs.length});
-  const min=S.history.filter(h=>h.at>=from&&h.at<to).reduce((a,h)=>a+h.minutes,0);
-  if (parts.length || min) parts.push({label:'Activities',weight:20,value:Math.min(1,min/30),text:min+' min'});
   const w=parts.reduce((a,p)=>a+p.weight,0);
   return {score:w?Math.round(parts.reduce((a,p)=>a+p.weight*p.value,0)/w*100):null,parts};
 }

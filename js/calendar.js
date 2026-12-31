@@ -122,7 +122,7 @@ function viewCalendar() {
   const sel=calDay(), month=calShown||sel.slice(0,7), first=parseKey(month+'-01'), lead=(first.getDay()+6)%7;
   const count=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(), cells=Math.ceil((lead+count)/7)*7;
   const grid=Array.from({length:cells},(_,i)=>{ const day=addDays(first,i-lead), k=dkey(day), l=dayEntries(k);
-    return `<button class="cday ${k.slice(0,7)===month?'':'out'} ${k===sel?'sel':''} ${k===dkey()?'today':''}" data-a="cal-day" data-v="${k}" aria-pressed="${k===sel}" aria-label="${esc(day.toLocaleDateString(undefined,{month:'long',day:'numeric'}))}, ${l.length} planned"><b>${day.getDate()}</b>${l.slice(0,l.length>2?1:2).map(x=>`<span class="k-${x.kind}">${esc(x.title.split(/\s+/)[0])}</span>`).join('')}${l.length>2?`<em>+${l.length-1}</em>`:''}</button>`; }).join('');
+    return `<button class="cday ${k.slice(0,7)===month?'':'out'} ${k===sel?'sel':''} ${k===dkey()?'today':''}" data-a="cal-day" data-v="${k}" aria-pressed="${k===sel}" aria-label="${esc(day.toLocaleDateString(undefined,{month:'long',day:'numeric'}))}, ${l.length} planned"><b>${day.getDate()}</b><span class="dots">${l.slice(0,3).map(x=>`<i class="k-${x.kind}"></i>`).join('')}${l.length>3?'<em>+</em>':''}</span></button>`; }).join('');
   const list=dayEntries(sel);
   return `<div class="calpage">
   <div class="phead left"><h1>${esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</h1><button class="round" data-a="cal-month" data-v="-1" aria-label="Previous month">${icon('back')}</button><button class="round flip" data-a="cal-month" data-v="1" aria-label="Next month">${icon('back')}</button></div>

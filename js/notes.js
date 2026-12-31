@@ -4,8 +4,26 @@ let noteView={q:'',cat:'',sort:'edited',search:false}, noteTimer=null, noteDoneO
 const NOTE_COLORS=[['','White'],['pink','Pink'],['lav','Lavender'],['cream','Cream'],['blue','Blue']];
 const noteDay = ms => { const k=dkey(new Date(ms)); return k===dkey()?'Today':k===dkey(addDays(new Date(),-1))?'Yesterday':shortDate(ms); };
 const noteItems = n => n.items||[];
+const hasPic = n => /<img /.test(n.html||'');
+const IMG_DATA=/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/, IMG_ID=/^[\w-]{1,60}$/, IMG_LIMIT=6e6;
+// Rich text is rebuilt from an allow-list, so nothing pasted or restored can carry scripts or styles.
+const TAGS={DIV:'div',P:'div',BR:'br',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',H1:'h2',H2:'h2',H3:'h3',UL:'ul',OL:'ol',LI:'li',IMG:'img'};
+function cleanHTML(html) {
+  const src=new DOMParser().parseFromString(String(html||'').slice(0,100000),'text/html').body, out=document.createElement('div');
+  const walk=(from,to)=>from.childNodes.forEach(c=>{
+    if (c.nodeType===3) return to.append(c.textContent);
+    if (c.nodeType!==1 || /^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|SVG|MATH)$/i.test(c.tagName)) return;
+    const tag=TAGS[c.tagName]; if(!tag) return walk(c,to);
+    if (tag==='img') { const id=c.getAttribute('data-img'); if(!id||!IMG_ID.test(id)) return; const el=document.createElement('img');
+      el.setAttribute('data-img',id); el.setAttribute('data-w',Math.max(20,Math.min(100,+c.getAttribute('data-w')||100))); el.setAttribute('alt','Picture in note'); return to.append(el); }
+    const el=document.createElement(tag); walk(c,el); to.append(el); });
+  walk(src,out); return out.innerHTML;
+}
+const cleanImages = o => Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([k,v])=>IMG_ID.test(k)&&typeof v==='string'&&IMG_DATA.test(v)));
+const textToHTML = t => t?t.split('\n').map(l=>`<div>${esc(l)||'<br>'}</div>`).join(''):'';
+const plainText = el => { let out=''; const walk=n=>n.childNodes.forEach(c=>{ if(c.nodeType===3) out+=c.textContent; else if(c.tagName==='BR') { if(c.nextSibling) out+='\n'; } else { const block=/^(DIV|H2|H3|LI|UL|OL)$/.test(c.tagName); if(block&&out&&!out.endsWith('\n')) out+='\n'; walk(c); if(block&&!out.endsWith('\n')) out+='\n'; } }); walk(el); return out.replace(/\n+$/,''); };
 const filled = n => noteItems(n).filter(i=>i.text.trim());
-const noteTitle = n => n.title.trim() || n.body.trim().split('\n')[0].slice(0,50) || (filled(n)[0]?'Checklist':'Untitled note');
+const noteTitle = n => n.title.trim() || n.body.trim().split('\n')[0].slice(0,50) || (filled(n)[0]?'Checklist':hasPic(n)?'Picture note':'Untitled note');
 const notePreview = n => { const lines=n.body.trim().split('\n'); const rest=(n.title.trim()?lines:lines.slice(1)).join('\n').trim(); return rest.length>110?rest.slice(0,110)+'…':rest; };
 const shortDate = ms => new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric',...(new Date(ms).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
 const newItem = (text='') => ({id:uid(),text,done:false});
@@ -22,8 +40,9 @@ function sortedNotes() {
 }
 function noteCard(n) {
   const list=filled(n), show=[...list.filter(i=>!i.done),...list.filter(i=>i.done)].slice(0,7), text=(n.title.trim()?n.body.trim():notePreview(n));
+  const pic=n.images?.[(n.html||'').match(/data-img="([\w-]+)"/)?.[1]];
   return `<button class="ncard" data-a="go" data-v="#note/${n.id}">
-    <span class="nthumb nc-${n.color||'white'}">${text?`<span class="ntext">${esc(text.slice(0,160))}</span>`:''}${show.map(i=>`<span class="nli ${i.done?'done':''}">${i.done?'☑':'☐'} ${esc(i.text)}</span>`).join('')}</span>
+    <span class="nthumb nc-${n.color||'white'}">${pic?`<img src="${esc(pic)}" alt="">`:''}${text?`<span class="ntext">${esc(text.slice(0,160))}</span>`:''}${show.map(i=>`<span class="nli ${i.done?'done':''}">${i.done?'☑':'☐'} ${esc(i.text)}</span>`).join('')}</span>
     <b>${n.pinned?`<span class="nmark" aria-label="Pinned">${icon('pin')}</span>`:''}${n.fav?`<span class="nmark" aria-label="Favorite">${icon('heart')}</span>`:''}${esc(noteTitle(n))}</b>
     <small>${noteDay(n.edited)}</small></button>`;
 }
@@ -69,14 +88,18 @@ function viewNote(id) {
   <div class="paper nc-${n.color||'white'}">
     <input id="ntitle" maxlength="120" value="${esc(n.title)}" placeholder="Title" aria-label="Title">
     <p class="nmeta"><span id="ncount">${countText(n)}</span></p>
-    <textarea id="nbody" rows="${list?1:10}" maxlength="20000" placeholder="Start writing…" aria-label="Note" ${list&&!n.body?'hidden':''}>${esc(n.body)}</textarea>
+    <div id="nbody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start writing…" class="${list?'short':''}" ${list&&!n.body&&!hasPic(n)?'hidden':''}></div>
     <div id="nlist">${checklistHTML(n)}</div>
     <div class="nfoot"><small>Edited ${fmtWhen(n.edited)} · <span id="nsaved">Saved</span></small>
       <div><label>Category <select name="ncat">${NOTE_CATS.map(c=>`<option ${n.cat===c?'selected':''}>${c}</option>`).join('')}</select></label>
       <button class="link" data-a="note-fav" data-id="${n.id}" aria-pressed="${n.fav}">${n.fav?'★ Favorite':'☆ Favorite'}</button><button class="link" data-a="note-del" data-id="${n.id}">Delete</button></div></div>
   </div>
+  <div class="nbar" id="fmtbar" role="toolbar" aria-label="Text style" hidden>
+    <button data-f="h2">Title</button><button data-f="h3">Heading</button><button data-f="div">Body</button><button data-f="bold" aria-label="Bold"><b>B</b></button><button data-f="italic" aria-label="Italic"><i>I</i></button><button data-f="underline" aria-label="Underline"><u>U</u></button><button data-f="insertUnorderedList" aria-label="Bulleted list">• List</button></div>
+  <div class="nbar" id="picbar" role="toolbar" aria-label="Add a picture" hidden><button id="pic-paste">Paste copied picture</button><label>Choose photo<input type="file" id="pic-file" accept="image/*" multiple hidden></label></div>
+  <div class="nbar" id="imgbar" role="toolbar" aria-label="Picture" hidden><button data-m="small">− Smaller</button><button data-m="big">+ Bigger</button><button data-m="up">↑ Up</button><button data-m="down">↓ Down</button><button data-m="del">Remove</button></div>
   <div class="ntools" role="toolbar" aria-label="Note tools">
-    <button id="ntool-list">${icon('tasks')} Checklist</button><button id="ntool-text">Aa Text</button><button id="ntool-color"><i class="cdot nc-${n.color||'white'}"></i> Color</button><button id="ntool-uncheck">↺ Uncheck all</button>
+    <button id="ntool-list">${icon('tasks')}<span>Checklist</span></button><button id="ntool-text" aria-expanded="false"><b>Aa</b><span>Text</span></button><button id="ntool-pic" aria-expanded="false">${icon('camera')}<span>Picture</span></button><button id="ntool-color"><i class="cdot nc-${n.color||'white'}"></i><span>Color</span></button><button id="ntool-uncheck"><b>↺</b><span>Uncheck all</span></button>
   </div>`;
 }
 function colorSheet(id) {
@@ -115,12 +138,10 @@ function wireNote(id) {
   const addAfter=prev=>{ let it=n.items.find(x=>!x.done&&!x.text.trim()&&!prev);   // "Add item" reuses an empty line
     if(!it) { it=newItem(); const at=prev?n.items.indexOf(prev)+1:n.items.length; n.items.splice(at,0,it); changed(); draw(); }
     focusItem(it.id); };
-  const grow=()=>{ const b=$('#nbody'); if(b.hidden) return; b.style.height='auto'; b.style.height=Math.max(b.scrollHeight,n.items.length?44:260)+'px'; };
+  const ed=$('#nbody'); wireRich(n,ed,changed);
   $('#ntitle').oninput=e=>{ n.title=e.target.value; changed(); };
-  $('#nbody').oninput=e=>{ n.body=e.target.value; grow(); changed(); };
   $('[name=ncat]').onchange=e=>{ n.cat=e.target.value; changed(); flushNotes(); };
   $('#ntool-list').onclick=()=>addAfter();
-  $('#ntool-text').onclick=()=>{ const b=$('#nbody'); b.hidden=false; grow(); b.focus(); };
   $('#ntool-color').onclick=()=>colorSheet(id);
   $('#ntool-uncheck').onclick=()=>{ if(!n.items.some(x=>x.done)) return toast('Nothing is checked.'); n.items.forEach(x=>x.done=false); changed(); flushNotes(); draw(); };
   box.oninput=e=>{ const it=find(e.target); if(!it) return;
@@ -144,13 +165,92 @@ function wireNote(id) {
       return undoToast('Checked items removed.',()=>{ const x=S.notes.find(z=>z.id===id); if(!x) return; x.items=[...x.items,...was.filter(o=>o.done&&!x.items.some(y=>y.id===o.id))]; x.edited=Date.now(); commit('Restored'); }); }
     else return;
     changed(); flushNotes(); draw(); };
-  grow(); $$('textarea',box).forEach(fit); wireHandles();
+  $$('textarea',box).forEach(fit); wireHandles();
+}
+// ---------- rich text and pictures ----------
+function wireRich(n,ed,changed) {
+  const fmt=$('#fmtbar'), picbar=$('#picbar'), imgbar=$('#imgbar'); let range=null, picked=null, frame=null;
+  ed.innerHTML=cleanHTML(n.html??textToHTML(n.body));
+  const dress=()=>$$('img',ed).forEach(i=>{ i.src=n.images?.[i.dataset.img]||''; i.style.width=i.dataset.w+'%'; i.draggable=false; });
+  dress(); document.execCommand('styleWithCSS',false,false); document.execCommand('defaultParagraphSeparator',false,'div');
+  const store=()=>{ const html=cleanHTML(ed.innerHTML); n.html=html; n.body=plainText(ed).slice(0,20000); changed(); };
+  const keep=()=>{ const s=getSelection(); if(s.rangeCount&&ed.contains(s.anchorNode)) range=s.getRangeAt(0).cloneRange(); };
+  const back=()=>{ ed.hidden=false; ed.focus({preventScroll:true}); const s=getSelection(); if(range&&ed.contains(range.startContainer)) { s.removeAllRanges(); s.addRange(range); } else { s.selectAllChildren(ed); s.collapseToEnd(); } };
+  const bars=which=>{ for(const [b,btn] of [[fmt,'#ntool-text'],[picbar,'#ntool-pic']]) { b.hidden=b!==which; $(btn).setAttribute('aria-expanded',b===which); $(btn).classList.toggle('on',b===which); } };
+  ed.oninput=()=>{ unpick(); store(); keep(); };
+  ed.onkeyup=ed.onpointerup=ed.onblur=keep;
+  $('#ntool-text').onclick=()=>{ const open=fmt.hidden; unpick(); bars(open?fmt:null); if(open) back(); };
+  $('#ntool-pic').onclick=()=>{ const open=picbar.hidden; unpick(); bars(open?picbar:null); };
+  fmt.onpointerdown=e=>e.preventDefault();   // keeps the selected words selected
+  fmt.onclick=e=>{ const b=e.target.closest('[data-f]'); if(!b) return; back(); const k=b.dataset.f;
+    ['h2','h3','div'].includes(k)?document.execCommand('formatBlock',false,k):document.execCommand(k); store(); keep(); };
+
+  // every line and every picture is its own block, so pictures can move between lines
+  const tidy=()=>{ let line=null; [...ed.childNodes].forEach(c=>{ const block=c.nodeType===1&&/^(DIV|H2|H3|UL|OL)$/.test(c.tagName);
+      if(block) { line=null; return; } if(c.tagName==='IMG') { const d=document.createElement('div'); c.before(d); d.append(c); line=null; return; }
+      if(!line) { line=document.createElement('div'); c.before(line); } line.append(c); });
+    $$('img',ed).forEach(i=>{ let top=i; while(top.parentNode!==ed) top=top.parentNode; if(top.childNodes.length>1||top!==i.parentNode) { const d=document.createElement('div'); top.after(d); d.append(i); if(!top.textContent.trim()&&!top.querySelector('img')) top.remove(); } }); };
+  const total=()=>S.notes.reduce((a,x)=>a+Object.values(x.images||{}).reduce((b,v)=>b+v.length,0),0);
+  async function addPicture(file) {
+    try {
+      const bmp=await createImageBitmap(file), k=Math.min(1,1000/Math.max(bmp.width,bmp.height)), c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
+      const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(bmp,0,0,c.width,c.height);
+      const data=c.toDataURL('image/jpeg',.78);
+      if (total()+data.length>IMG_LIMIT) return toast('Your notes are full of pictures. Remove one to add another.');
+      const id=uid(); (n.images||={})[id]=data;
+      ed.hidden=false; tidy();
+      const d=document.createElement('div'); d.innerHTML=`<img data-img="${id}" data-w="100" alt="Picture in note">`;
+      // goes after the line the cursor was on
+      let at=range&&ed.contains(range.startContainer)&&range.startContainer!==ed?range.startContainer:null; while(at&&at.parentNode!==ed) at=at.parentNode;
+      at?at.after(d):ed.append(d);
+      if(!d.nextSibling) { const next=document.createElement('div'); next.innerHTML='<br>'; d.after(next); }
+      range=document.createRange(); range.setStart(d.nextSibling,0); range.collapse(true);
+      if(document.activeElement===ed) { getSelection().removeAllRanges(); getSelection().addRange(range); }   // carry on typing under the picture
+      dress(); store(); flushNotes(); bars(null);
+    } catch { toast('That picture could not be added.'); }
+  }
+  const pictures=list=>[...list||[]].filter(x=>x.type.startsWith('image/'));
+  ed.onpaste=e=>{ e.preventDefault(); const pics=pictures(e.clipboardData.files);
+    if (pics.length) { keep(); pics.reduce((p,f)=>p.then(()=>addPicture(f)),Promise.resolve()); }
+    else document.execCommand('insertText',false,e.clipboardData.getData('text/plain')); };
+  ed.ondrop=e=>e.preventDefault();
+  $('#pic-file').onchange=async e=>{ for(const file of pictures(e.target.files)) await addPicture(file); e.target.value=''; };
+  $('#pic-paste').onclick=async()=>{ try { let found=false;
+      for (const item of await navigator.clipboard.read()) { const type=item.types.find(t=>t.startsWith('image/')); if(type) { found=true; await addPicture(await item.getType(type)); } }
+      if(!found) toast('Copy a picture first, then tap this again.');
+    } catch { toast('Your browser would not share the clipboard. Press and hold in the note and choose Paste.'); } };
+
+  // ---------- picture selected: resize from the corner, drag up or down ----------
+  function unpick() { frame?.remove(); frame=picked=null; imgbar.hidden=true; }
+  const place=()=>{ if(!picked) return; const p=ed.parentElement.getBoundingClientRect(), r=picked.getBoundingClientRect();
+    Object.assign(frame.style,{left:r.left-p.left-1+'px',top:r.top-p.top-1+'px',width:r.width+'px',height:r.height+'px'}); };
+  const size=w=>{ w=Math.round(Math.max(20,Math.min(100,w))); picked.dataset.w=w; picked.style.width=w+'%'; place(); };
+  function move(before) { const block=picked.parentNode; if(before===block||before===block.nextSibling) return; ed.insertBefore(block,before); place(); }
+  function pick(img) {
+    unpick(); tidy(); bars(null); picked=img; ed.blur(); imgbar.hidden=false;
+    frame=document.createElement('div'); frame.className='iframe'; frame.innerHTML='<button class="irsz" aria-label="Drag to resize">⤡</button>'; ed.parentElement.append(frame); place();
+    frame.onpointerdown=e=>{ e.preventDefault(); frame.setPointerCapture(e.pointerId); const resize=!!e.target.closest('.irsz'), x=e.clientX, w=+picked.dataset.w, full=ed.clientWidth; let moved=false;
+      frame.onpointermove=ev=>{ moved=true; if(resize) return size(w+(ev.clientX-x)/full*100);
+        const block=picked.parentNode, before=[...ed.children].filter(c=>c!==block).find(c=>{const r=c.getBoundingClientRect(); return ev.clientY<r.top+r.height/2;});
+        move(before||null); if(ev.clientY<80) scrollBy(0,-10); else if(ev.clientY>innerHeight-180) scrollBy(0,10); };
+      frame.onpointerup=frame.onpointercancel=()=>{ frame.onpointermove=frame.onpointerup=frame.onpointercancel=null; if(moved) { store(); flushNotes(); place(); } }; };
+  }
+  ed.onclick=e=>{ if(e.target.tagName==='IMG') pick(e.target); else unpick(); };
+  imgbar.onclick=e=>{ const b=e.target.closest('[data-m]'); if(!b||!picked) return; const m=b.dataset.m, block=picked.parentNode;
+    if(m==='small') size(+picked.dataset.w-15); else if(m==='big') size(+picked.dataset.w+15);
+    else if(m==='up') { if(block.previousElementSibling) move(block.previousElementSibling); }
+    else if(m==='down') { if(block.nextElementSibling) move(block.nextElementSibling.nextSibling); }
+    else { block.remove(); unpick(); }
+    store(); flushNotes(); if(picked) picked.scrollIntoView({block:'nearest'}), place(); };
 }
 // A note that was never written in is removed when you leave it, and so are blank list lines.
 function dropEmptyNotes(keep) {
   let blank=false;
-  S.notes.forEach(n=>{ if(n.id===keep||!n.items) return; const l=n.items.filter(i=>i.text.trim()); if(l.length!==n.items.length){ n.items=l; blank=true; } });
-  const before=S.notes.length; S.notes=S.notes.filter(n=>n.id===keep||n.title.trim()||n.body.trim()||filled(n).length);
+  S.notes.forEach(n=>{ if(n.id===keep) return;
+    for(const k in n.images||{}) if(!(n.html||'').includes(`data-img="${k}"`)) { delete n.images[k]; blank=true; }
+    if(!n.items) return; const l=n.items.filter(i=>i.text.trim()); if(l.length!==n.items.length){ n.items=l; blank=true; } });
+  const before=S.notes.length; S.notes=S.notes.filter(n=>n.id===keep||n.title.trim()||n.body.trim()||filled(n).length||hasPic(n));
   if(blank||S.notes.length!==before) save();
 }
 function notesWidget(L) {

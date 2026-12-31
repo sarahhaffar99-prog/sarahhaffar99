@@ -72,7 +72,7 @@ function cleanState(d) {
   out.cal={...base.cal,...out.cal}; if(!Array.isArray(out.cal.events)) out.cal.events=[];
   const text=(v,n)=>String(v??'').slice(0,n), safeId=v=>/^[\w@.:-]{1,220}$/.test(v);
   out.cal.imported=(Array.isArray(out.cal.imported)?out.cal.imported:[]).filter(e=>e&&Number.isFinite(+e.start)).slice(-2000).map(e=>({uid:text(e.uid,230).replace(/[<>"'&]/g,'_'),base:text(e.base,230),rid:+e.rid||0,title:text(e.title,200),where:text(e.where,200),start:+e.start,len:Math.max(0,+e.len||0),allDay:!!e.allDay,rrule:text(e.rrule,300),ex:Array.isArray(e.ex)?e.ex.map(Number):[],busy:e.busy!==false}));
-  out.notes=out.notes.filter(n=>n&&safeId(n.id)).map(n=>({id:n.id,title:text(n.title,120),body:text(n.body,20000),items:(Array.isArray(n.items)?n.items:[]).filter(i=>i&&safeId(i.id)).slice(0,500).map(i=>({id:i.id,text:text(i.text,300),done:!!i.done})),color:['pink','lav','cream','blue'].includes(n.color)?n.color:'',cat:NOTE_CATS.includes(n.cat)?n.cat:'Other',pinned:!!n.pinned,fav:!!n.fav,created:+n.created||Date.now(),edited:+n.edited||+n.created||Date.now()}));
+  out.notes=out.notes.filter(n=>n&&safeId(n.id)).map(n=>({id:n.id,title:text(n.title,120),body:text(n.body,20000),items:(Array.isArray(n.items)?n.items:[]).filter(i=>i&&safeId(i.id)).slice(0,500).map(i=>({id:i.id,text:text(i.text,300),done:!!i.done})),color:['pink','lav','cream','blue'].includes(n.color)?n.color:'',...(typeof n.html==='string'?{html:cleanHTML(n.html),images:cleanImages(n.images)}:{}),cat:NOTE_CATS.includes(n.cat)?n.cat:'Other',pinned:!!n.pinned,fav:!!n.fav,created:+n.created||Date.now(),edited:+n.edited||+n.created||Date.now()}));
   for (const k of ['taste','ach','xpDays']) if (!out[k]||typeof out[k]!=='object'||Array.isArray(out[k])) out[k]={};
   for (const k in out.taste) if (!safeId(k)||![1,-1].includes(out.taste[k])) delete out.taste[k];
   for (const k in out.ach) { if (!achById(k)||!(+out.ach[k]>0)) delete out.ach[k]; else out.ach[k]=+out.ach[k]; }
@@ -95,7 +95,7 @@ function cleanState(d) {
   const def=base.settings.widgets, saved=(out.settings.widgets||[]).filter(w=>def.some(x=>x.key===w.key)).map(w=>({key:w.key,size:SIZES.includes(w.size)?w.size:'large',on:w.on!==false}));
   def.forEach((x,i)=>{ if(!saved.some(w=>w.key===x.key)) saved.splice(Math.min(i,saved.length),0,{...x}); }); out.settings.widgets=saved; delete out.settings.dash;
   if (!Array.isArray(out.unlocked)) out.unlocked=[];
-  const meta=out.meta&&typeof out.meta==='object'?out.meta:{}; out.meta={setup:!!meta.setup};
+  const meta=out.meta&&typeof out.meta==='object'?out.meta:{}; out.meta={setup:!!meta.setup,extras:!!meta.extras};
   for (const k of ['firstUse','backupAt','backupSnooze','reviewAt','reviewSnooze','changedAt','xpFrom']) out.meta[k]=+meta[k]||0;
   out.meta.v2=!!meta.v2;
   out.meta.timerDefault=+meta.timerDefault||0; out.meta.dayDone=String(meta.dayDone||'').slice(0,10);
@@ -143,11 +143,11 @@ const PROGRESS=[['#week','Weekly insights'],['#stats','Statistics'],['#achieveme
 const menuButtons = l => l.map(([h,n])=>`<button class="btn wide" data-a="go" data-v="${h}">${n}</button>`).join('');
 const moreSheet = () => sheet('More',`<div class="menu">${menuButtons(MENU)}</div><div class="menu grid2"><button class="btn small" data-a="tour" data-v="0">How it works</button><a class="btn small" href="privacy.html">Privacy</a></div>`);
 const viewProgress = () => `<div class="menu">${menuButtons(PROGRESS)}</div>${recapButton()}`;
-const TITLES={home:'NextMark',progress:'My progress',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'Activity lists',calendar:'Calendar',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
+const TITLES={home:'NextMark',progress:'My progress',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'Activity lists',calendar:'Calendar',today:'Today',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
 let lastRoute='';
 function render() {
   const [page,arg]=(location.hash.slice(1)||'home').split('/'); const p=TITLES[page]?page:'home';
-  const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
+  const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,today:viewToday,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
   flushNotes(); dropEmptyNotes(p==='note'?arg:'');
   const y=scrollY, same=lastRoute===location.hash;
   // hold the page height while redrawing, so the scroll position cannot collapse to the top
@@ -155,7 +155,7 @@ function render() {
   $('#title').textContent=TITLES[p]; document.body.dataset.page=p; if(p!=='home') arranging=false;
   $('#back').hidden=['home','discover','tasks','habits','goals'].includes(p);
   $('#view').innerHTML=views[p](); $('#view').classList.toggle('enter',!same);
-  $$('nav button').forEach(b=>{ const on=b.dataset.v==='#'+(p==='habit'?'habits':p==='goal'?'goals':['result','bored','library','pause','focus','timer'].includes(p)?'discover':p); b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
+  $$('nav button').forEach(b=>{ const on=b.dataset.v==='#'+(p==='today'?'home':p==='habit'?'habits':p==='goal'?'goals':['result','bored','library','pause','focus','timer'].includes(p)?'discover':p); b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
   ({home:wireHome,tasks:wireTasks,library:wireLibrary,settings:wireSettings,notes:wireNotes,note:()=>wireNote(arg),planner:wirePlanner,calendar:wireCalendar,reminders:wireReminders})[p]?.();
   scrollTo(0,same?y:0); $('#view').style.minHeight=''; if(same&&scrollY!==y) scrollTo(0,y); lastRoute=location.hash; drawDue(); tick();
 }
@@ -176,7 +176,7 @@ const ACTIONS={
   't-reset':id=>closeSheet(()=>{const t=byId(S.tasks,id); t.startedAt=null; t.progress=0; t.spent=0; t.count=0; t.subtasks.forEach(s=>s.done=false); commit('Reset');}),
   't-count':(id,v)=>{const t=byId(S.tasks,id); setCount(id,(t.count||0)+(+v)); if(+v>0&&rawPct(t)===100) askFinished(id);},
   't-done':id=>closeSheet(()=>{if(!byId(S.tasks,id).doneAt) toggleTask(id);}),
-  widgets:widgetSheet, arrange:()=>{arranging=!arranging;render();},
+  widgets:()=>{ if(!extrasOn()){S.meta.extras=true;save();render();} widgetSheet(); }, arrange:()=>{arranging=!arranging;render();},
   'w-move':(id,v)=>{moveWidget(id,+v);save();render();}, 'w-size':(id,v)=>{wslot(id).size=v; save(); render();}, 'w-all':addAllWidgets, 'w-reset':resetLayout, 'w-preset':(id,v)=>applyPreset(v), 'w-fav':id=>{const l=S.settings.favWidgets; S.settings.favWidgets=l.includes(id)?l.filter(k=>k!==id):[...l,id]; save(); widgetSheet();},
   'w-preview':id=>{wlib.open=wlib.open===id?'':id; $('#wlist').innerHTML=wlistHTML();}, 'w-cat':(id,v)=>{wlib.cat=v; wlib.q=''; widgetSheet();}, 'w-next':()=>{wlib.next=!wlib.next; widgetSheet();},
   'w-toggle':id=>{setWidget(id,!wslot(id).on); save(); render(); if($('#sheet')) widgetSheet();},
@@ -191,7 +191,7 @@ const ACTIONS={
   't-duration':durationSheet, 't-stop':stopTimer,
   'ics-export':exportAllICS, 'ics-clear':()=>confirmSheet('Remove imported events?','Your calendar files and other calendars are not changed.','Remove',()=>{S.cal.imported=[];commit('Removed');}),
   'ev-new':()=>eventForm(),
-  'cal-day':(id,v)=>{ calSel=v===dkey()?'':v; calShown=''; render(); }, 'cal-month':(id,v)=>{ const d=parseKey((calShown||calDay().slice(0,7))+'-01'); d.setMonth(d.getMonth()+(+v)); calShown=dkey(d).slice(0,7); calSel=calShown===dkey().slice(0,7)?'':calShown+'-01'; render(); },
+  'cal-day':(id,v)=>{ calSel=v===dkey()?'':v; calShown=''; render(); $('.calhead').scrollIntoView({behavior:calm()?'auto':'smooth',block:'nearest'}); $('.cagenda').scrollIntoView({behavior:calm()?'auto':'smooth',block:'nearest'}); }, 'cal-month':(id,v)=>{ const d=parseKey((calShown||calDay().slice(0,7))+'-01'); d.setMonth(d.getMonth()+(+v)); calShown=dkey(d).slice(0,7); calSel=calShown===dkey().slice(0,7)?'':calShown+'-01'; render(); },
   'cal-add':calAdd, 'cal-options':calOptions, 'cal-newtask':()=>closeSheet(()=>taskForm(null,{date:calDay()})), 'cal-newevent':()=>closeSheet(()=>eventForm({date:calDay()})), 'ev-open':id=>eventSheet(id), 'ev-task':id=>{const e=byId(allEvents(),id); taskForm(null,{name:e.title,date:dkey(evStart(e)),time:e.allDay?'':pad(evStart(e).getHours())+':'+pad(evStart(e).getMinutes())});},
   'task-cal':id=>{const t=byId(S.tasks,id); eventForm({title:t.name,date:t.date||dkey(),time:t.time,mins:t.est});},
   'cal-save':()=>{const v=$('[name=cid]').value.trim(); if(v && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) return toast('A client ID ends in .apps.googleusercontent.com'); S.cal.clientId=v; if(v) loadGis().catch(()=>{}); commit(v?'Saved. Now tap Connect.':'Cleared');},
@@ -287,7 +287,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkRe
   catch(e) { // never overwrite data we could not read
     $('#view').innerHTML=empty('bell','Your saved data could not be opened: '+esc(e.message)+'. Nothing has been changed. Close and reopen the app.'); $('#splash')?.remove(); return; }
   if (history.state?.sheet) history.replaceState(null,'');
-  applyTheme(); syncAutoReminders(); if(checkUnlocks().length) save(); render(); booted=true; checkReminders(); firstRun();
+  applyTheme(); syncAutoReminders(); wakeExtras(); if(checkUnlocks().length) save(); render(); booted=true; checkReminders(); firstRun();
   setInterval(checkReminders,15000); setInterval(tick,500); setInterval(showCelebration,600);
   if (googleId()) loadGis().catch(()=>{}); autoSync(); syncNow(false); save();
   if (retro) setTimeout(()=>toast(`You already earned ${retro} ${retro===1?'badge':'badges'}. See Achievements.`),900);

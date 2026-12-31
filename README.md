@@ -54,7 +54,7 @@ Do not paste a client secret anywhere. Google may warn that the app is unverifie
 - Without this setup, **Add event** still opens a filled-in Google Calendar page.
 
 ## Productivity score
-Out of 100 for the day: tasks due 50, habits 30, activity minutes 20 (full marks at 30 minutes). If there are no tasks or no habits that day, the remaining parts are scaled up. Tap the score for the last 7 days. Deleting a task also removes it from past scores.
+Out of 100 for the day, from tasks due and habits (weighted 50 to 30). Activity minutes do not count. If there are no tasks or no habits that day, the other one makes up the whole score. Tap the score for the last 7 days. Deleting a task also removes it from past scores.
 
 
 ## Task status

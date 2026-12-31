@@ -1,5 +1,28 @@
 # What changed in this version
 
+- Home has shortcuts to Calendar, Notes, Planner and Focus.
+- Calendar is compact: dots on days, the list underneath. The + button no longer covers Sync calendar.
+- Long messages wrap instead of running off the screen.
+- Dates from other years show the year.
+- The level bar shows progress to the next level.
+- New users see a calm Home. XP, quests, badges and the garden appear after 3 finished tasks or habit check-ins, or when Widgets is opened.
+- Badge and day-complete pop-ups are now a small banner at the top.
+
+---
+
+# Previous version
+
+- **Notes:** "Aa Text" now opens text styles (title, heading, bold, italic, underline, bullets). Add copied pictures or photos, resize them and move them up or down. Bigger toolbar.
+- **Calendar:** bigger, with larger words that wrap instead of being cut off. The page scrolls.
+- **Productivity score:** tasks and habits only.
+- **Today:** shorter on Home, with "Show all" opening a full page.
+
+Update every synced device before editing notes.
+
+---
+
+# Previous version
+
 ## New screens
 - **Tasks:** date strip, swipeable "In progress" cards, filters and status labels. Tap a card for timer, progress and edit; tap its label to mark it done. Drag-to-reorder was removed (tasks are sorted by date and time); swiping still works.
 - **Calendar:** month grid and the chosen day on one screen, with tasks, events and reminders.

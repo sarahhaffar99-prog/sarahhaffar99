@@ -69,7 +69,8 @@ function mergeList(base,mine,theirs,ctx,path) {
   for (const id of ids) {
     const b=B.get(id), m=M.get(id), t=T.get(id);
     // two different versions of one note's text: keep both rather than lose writing
-    if (path==='notes' && m && t && m.body!==t.body && m.body!==b?.body && t.body!==b?.body)
+    const words=x=>(x?.html??'')+'|'+(x?.body??'');
+    if (path==='notes' && m && t && words(m)!==words(t) && words(m)!==words(b) && words(t)!==words(b))
       out.push({...(ctx.preferMine?t:m),id:String(id).slice(0,40)+'-copy',title:((ctx.preferMine?t:m).title||'Note')+' (other device)'});
     const v=merge(b,m,t,ctx,path+'.'+id);
     if (v!==undefined) out.push(v);

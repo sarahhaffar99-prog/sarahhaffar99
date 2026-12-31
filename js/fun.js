@@ -3,11 +3,11 @@ const nextGift = () => Object.entries(WIDGETS).filter(([k])=>!unlocked(k)).sort(
 const skyOf = h => h<5||h>=20?'night':h<11?'morning':h<17?'day':'evening';
 function heroHTML() {
   const h=new Date().getHours(), g=S.settings.greeting?esc(S.settings.greeting):h<5?'Up late':h<12?'Good morning':h<18?'Good afternoon':'Good evening', n=S.settings.name, sky=skyOf(h);
-  const xp=totalXP(), gift=nextGift(), pct=gift?Math.min(100,Math.round(xp/gift[1].xp*100)):100;
+  const xp=totalXP(), pct=xp%100;
   return `<div class="hero-top ${sky}">
   <div class="greet"><div><p>${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><h1>${g}${n?',<br>'+esc(n):''}</h1></div>
   <div class="hbtns"><button class="round" data-a="go" data-v="#settings" aria-label="Your profile and settings">${n?esc([...n][0].toUpperCase()):icon('user')}</button><button class="round" data-a="more" aria-label="More">${icon('more')}</button></div></div>
-  <button class="xp" data-a="widgets" aria-label="Level ${level()}, ${xp} XP. Open widgets"><b>Level ${level()}</b><span class="xpbar"><i style="width:${pct}%"></i></span><small>${xp} XP</small></button></div>`;
+  ${extrasOn()?`<button class="xp" data-a="widgets" aria-label="Level ${level()}, ${pct} of 100 XP to the next level. Open widgets"><b>Level ${level()}</b><span class="xpbar"><i style="width:${pct}%"></i></span><small>${pct}/100 XP</small></button>`:''}</div><div class="shortcuts">${[['#calendar','calendar','Calendar'],['#notes','note','Notes'],['#planner','tasks','Planner'],['#focus','clock','Focus']].map(([h,i,n])=>`<button data-a="go" data-v="${h}">${icon(i)}<span>${n}</span></button>`).join('')}</div>`;
 }
 // The road of gifts, shown at the top of the Widgets sheet.
 function giftRoad() {
