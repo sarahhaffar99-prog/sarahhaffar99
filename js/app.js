@@ -266,9 +266,11 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 addEventListener('hashchange',()=>render());
-if (channel) channel.onmessage=async()=>{ const d=await DB.get(); if(d && !$('#sheet') && !document.activeElement?.matches('input,textarea')) { S=d; applyTheme(); render(); } };
+if (channel) channel.onmessage=async()=>{ const d=await DB.get(); if(!d || $('#sheet')) return;
+  if (editingNote()) { if(noteTimer) return; const changed=swapState(d); applyTheme(); if(changed) render(); }
+  else if (!document.activeElement?.matches('input,textarea')) { S=d; applyTheme(); render(); } };
 navigator.serviceWorker?.addEventListener('message',e=>{ if(e.data?.rem) { if(S.reminders.some(r=>r.id===e.data.rem)) remAction(e.data.rem,e.data.action==='done'?'done':String(snoozeMins())); } else if(/^#(timer|reminders)$/.test(e.data?.go)) go(e.data.go); });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkReminders(); tick(); autoSync(); syncNow(false); if(!$('#sheet') && !document.activeElement?.matches('input,textarea,select')) render(); } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkReminders(); tick(); autoSync(); syncNow(false); if(!editingNote() && !$('#sheet') && !document.activeElement?.matches('input,textarea,select')) render(); } });
 
 (async function init() {
   try { await loadSyncInfo(); const d=await DB.get();

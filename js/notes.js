@@ -32,6 +32,21 @@ function saveNotesSoon() { clearTimeout(noteTimer); noteTimer=setTimeout(flushNo
 function flushNotes() { if(!noteTimer) return; clearTimeout(noteTimer); noteTimer=null; save(); const s=$('#nsaved'); if(s) s.textContent='Saved'; }
 addEventListener('pagehide',flushNotes); document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushNotes(); });
 
+// ---------- keeping the open note safe ----------
+const editingNote = () => location.hash.startsWith('#note/');
+const noteContent = n => JSON.stringify([n.title,n.body,n.html||'',n.color||'',(n.items||[]).map(i=>[i.id,i.text,i.done]),Object.keys(n.images||{}).sort()]);
+// Replaces the app data (sync, or another open window) without cutting the editor off from its note.
+// Returns true when the open note really changed and has to be drawn again.
+function swapState(next) {
+  const id=editingNote()&&location.hash.split('/')[1], old=id&&S.notes.find(n=>n.id===id);
+  S=next;
+  const i=old?S.notes.findIndex(n=>n.id===id):-1;
+  if (i<0) return !!old;
+  const changed=noteContent(old)!==noteContent(S.notes[i]);
+  Object.assign(old,S.notes[i]); S.notes[i]=old;
+  return changed;
+}
+
 // ---------- all notes ----------
 function sortedNotes() {
   const {q,cat,sort}=noteView, s=q.toLowerCase();

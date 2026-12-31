@@ -1,5 +1,6 @@
 # What changed in this version
 
+- Fixed: photos and text in Notes could be lost after choosing a photo or leaving the app for a moment.
 - Home has shortcuts to Calendar, Notes, Planner and Focus.
 - Calendar is compact: dots on days, the list underneath. The + button no longer covers Sync calendar.
 - Long messages wrap instead of running off the screen.

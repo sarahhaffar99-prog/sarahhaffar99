@@ -126,9 +126,9 @@ async function syncNow(announce) {
       }
       const next=cleanState({...S,...merged,settings:{...S.settings,...merged.settings},cal:{...S.cal,...merged.cal}});
       next.meta=S.meta; next.timer=S.timer; next.shown=S.shown;
-      const changedHere=!same(syncPart(next),mine); S=next;
+      const changedHere=!same(syncPart(next),mine), noteChanged=swapState(next);
       // through the save queue, so an older pending save cannot overwrite the merge
-      if (changedHere) { const snap=JSON.parse(JSON.stringify(S)); await (saving=saving.then(()=>DB.set(snap))); channel?.postMessage('saved'); applyTheme(); syncAutoReminders(); if (!$('#sheet') && !document.activeElement?.matches('input,textarea,select')) render(); }
+      if (changedHere) { const snap=JSON.parse(JSON.stringify(S)); await (saving=saving.then(()=>DB.set(snap))); channel?.postMessage('saved'); applyTheme(); syncAutoReminders(); if (!$('#sheet') && (editingNote() ? noteChanged : !document.activeElement?.matches('input,textarea,select'))) render(); }
       const upload=syncPart(S); let ver=cloud?.ver||'';
       if (!cloud || !same(upload,syncPart(cleanState(cloud.state)))) {
         const fresh=uid();
