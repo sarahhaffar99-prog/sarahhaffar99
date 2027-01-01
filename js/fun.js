@@ -1,12 +1,23 @@
 // The colourful header, XP rewards, celebrations and the newest widgets.
 const nextGift = () => Object.entries(WIDGETS).filter(([k])=>!unlocked(k)).sort((a,b)=>a[1].xp-b[1].xp)[0];
 const skyOf = h => h<5||h>=20?'night':h<11?'morning':h<17?'day':'evening';
+// Your photo if you chose one, otherwise your initial.
+const avatarHTML = () => S.settings.avatar?`<img class="avimg" src="${esc(S.settings.avatar)}" alt="">`:S.settings.name?esc([...S.settings.name][0].toUpperCase()):icon('user');
+// Cut to a centred square and shrunk, so it stays small to save and sync.
+async function setAvatar(file) {
+  try {
+    const bmp=await createImageBitmap(file), side=Math.min(bmp.width,bmp.height), c=document.createElement('canvas');
+    c.width=c.height=320;
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,320,320); g.drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,320,320);
+    S.settings.avatar=c.toDataURL('image/jpeg',.82); commit('Profile picture saved');
+  } catch { toast('That picture could not be added.'); }
+}
 function heroHTML() {
   const h=new Date().getHours(), g=S.settings.greeting?esc(S.settings.greeting):h<5?'Up late':h<12?'Good morning':h<18?'Good afternoon':'Good evening', n=S.settings.name, sky=skyOf(h);
   const xp=totalXP(), pct=xp%100;
   return `<div class="hero-top ${sky}">
   <div class="greet"><div><p>${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><h1>${g}${n?',<br>'+esc(n):''}</h1></div>
-  <div class="hbtns"><button class="round" data-a="go" data-v="#settings" aria-label="Your profile and settings">${n?esc([...n][0].toUpperCase()):icon('user')}</button><button class="round" data-a="more" aria-label="More">${icon('more')}</button></div></div>
+  <div class="hbtns"><button class="round" data-a="go" data-v="#settings" aria-label="Your profile and settings">${avatarHTML()}</button><button class="round" data-a="more" aria-label="More">${icon('more')}</button></div></div>
   ${extrasOn()?`<button class="xp" data-a="widgets" aria-label="Level ${level()}, ${pct} of 100 XP to the next level. Open widgets"><b>Level ${level()}</b><span class="xpbar"><i style="width:${pct}%"></i></span><small>${pct}/100 XP</small></button>`:''}</div><div class="shortcuts">${[['#calendar','calendar','Calendar'],['#notes','note','Notes'],['#planner','tasks','Planner'],['#focus','clock','Focus']].map(([h,i,n])=>`<button data-a="go" data-v="${h}">${icon(i)}<span>${n}</span></button>`).join('')}</div>`;
 }
 // The road of gifts, shown at the top of the Widgets sheet.

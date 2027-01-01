@@ -15,7 +15,7 @@ const totalXP = () => Object.values(S.xp).reduce((a,b)=>a+b,0);
 const WIDGETS={
   generator:{name:'Activity generator',xp:0,icon:'sparkle'}, today:{name:'Today',xp:0,icon:'tasks'}, score:{name:'Productivity score',xp:0,icon:'chart'}, upcoming:{name:'Upcoming tasks',xp:0,icon:'tasks'},
   overview:{name:'Task overview',xp:0,icon:'folder'}, calendar:{name:'Weekly calendar',xp:0,icon:'calendar'}, streak:{name:'Habit streak',xp:0,icon:'habits'},
-  goals:{name:'Goal progress',xp:0,icon:'goals'}, schedule:{name:'Schedule',xp:0,icon:'clock'}, reminders:{name:'Reminders',xp:0,icon:'bell'}, quote:{name:'Daily motivation',xp:0,icon:'chat'},
+  goals:{name:'Goal progress',xp:0,icon:'goals'}, reminders:{name:'Reminders',xp:0,icon:'bell'}, quote:{name:'Daily motivation',xp:0,icon:'chat'},
   prayer:{name:'Prayer tracker',xp:0,icon:'mosque'}, quran:{name:'Quran pages',xp:0,icon:'book'}, dhikr:{name:'Dhikr counter',xp:0,icon:'beads'}, quests:{name:'Daily quests',xp:0,icon:'star'},
   ring:{name:'Daily progress ring',xp:40,icon:'goals'}, mood:{name:'Mood tracker',xp:100,icon:'sun'}, priorities:{name:'Top 3 priorities',xp:175,icon:'trophy'},
   countdown:{name:'Countdown',xp:275,icon:'calendar'}, note:{name:'Quick notes',xp:0,icon:'note'}, focus:{name:'Focus timer',xp:550,icon:'clock'},
@@ -70,7 +70,6 @@ function widgetHTML(key,size) {
   if (key==='generator') { if (L) return dashSection('next'); return `<button class="card w gen" data-a="go" data-v="#discover"><span class="round">${icon('sparkle')}</span><b>What Should I Do Next?</b></button>`; }
   if (key==='upcoming') return upcomingWidget(L);
   if (key==='today') return todayWidget(L);
-  if (key==='schedule') return scheduleWidget(L);
   if (key==='calendar') { if (L) return dashSection('week'); const n=eventsOn(today).length+S.tasks.filter(t=>!t.doneAt&&t.date===today).length;
     return `<button class="card w center" data-a="go" data-v="#calendar"><small>${new Date().toLocaleDateString(undefined,{weekday:'long'})}</small><strong class="huge">${new Date().getDate()}</strong><small>${n} ${n===1?'item':'items'} today</small></button>`; }
   if (key==='streak') { const l=S.habits.map(h=>({h,s:habitStats(h)})).sort((a,b)=>b.s.streak-a.s.streak);

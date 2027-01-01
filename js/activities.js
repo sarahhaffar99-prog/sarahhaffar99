@@ -1,5 +1,37 @@
 // name|minutes|energy 1-4|i/o/e|types p f r c e o s|moods B T C M S R Q X|materials ($=may cost)|description|steps
 const RAW = `
+#Everyday
+Clean your room|20|2|i|p|BMXS||A fresh room feels good.|Pick up things on the floor;Put dirty clothes in the hamper;Put five things back where they live
+Clear off a table|10|1|i|p|BTMX||One clean surface.|Throw away trash;Put things back;Wipe it down
+Clean your desk|15|1|i|p|BMSX||Make space to think.|Clear everything off;Wipe it;Put back only what you use
+Make your bed|5|1|i|p|BTMX||A quick win.|Straighten the sheet;Pull up the blanket;Fix your pillows
+Put away your laundry|15|2|i|p|BMX||Clothes off the chair.|Fold;Hang up;Put them away
+Organize your backpack|10|1|i|p|BMS||Ready for school.|Empty it;Toss old papers;Pack what you need
+Do your homework|30|3|i|pe|BM|Your school work|Get one thing off your list.|Pick one assignment;Put your phone away;Work until it is done or the time is up
+Work on Sci Oly|30|3|i|pe|BMCQ|Your event notes|Move your event forward.|Pick one topic or build task;Work on only that;Write down what to do next time
+Work on DECA|30|3|i|pe|BMQ|Your DECA materials|Get competition ready.|Pick a role play or some indicators;Practice out loud;Note what to improve
+Study for your next test|25|3|i|pe|BM|Your notes|Future you will be glad.|Pick one chapter;Quiz yourself;Review what you missed
+Make flashcards|15|2|i|pe|BMQ|Cards or an app|Turn notes into a quiz.|Pick one topic;Write ten cards;Test yourself once
+Read a book|20|1|e|re|BTRSQ|A book|A few quiet pages.|Get comfy;Put your phone away;Read one chapter
+Make a book nook|45|2|i|cf|BCR|Cushion, blanket, books|A cozy corner just for reading.|Pick a corner;Add a cushion, blanket and light;Stack your favorite books there
+Build a morning routine|20|2|i|p|MCSB|Paper|Make mornings easier.|Write when you wake up;Pick three things to do each morning;Put the list where you will see it
+Make tomorrow's lunch|15|2|i|p|BMS|Lunch food|One less thing in the morning.|Pick a main thing, a fruit and a snack;Pack it;Put it in the fridge
+Plan tomorrow's outfit|10|1|i|pc|BTCR|Your clothes|Wake up ready.|Check tomorrow's weather;Pick the outfit and shoes;Lay it out
+Play tennis|45|3|o|fo|BXMS|Racket and balls|Get outside and hit.|Ask someone to play or find a wall;Warm up;Play
+Take a walk|20|2|o|ro|BSTRX||Fresh air resets your head.|Put on shoes;Walk with no scrolling;Notice three things
+Ride your bike|30|3|o|fo|BXM|Bike and helmet|A little adventure.|Check your tires;Wear your helmet;Take a route you like
+Stretch for a bit|10|1|e|r|TSRB||Loosen up.|Neck and shoulders;Back and legs;Breathe slowly
+Dance to three songs|10|3|i|f|BXS|Music|Shake off the boredom.|Pick three songs;Turn it up;Dance
+Bake something sweet|45|2|i|fc|BCM|Ingredients$|Treat yourself and share.|Pick an easy recipe;Check with whoever is home about the oven;Bake and clean up
+Make a fun snack or drink|15|1|i|fc|BTCR|Ingredients$|Something tasty.|See what you have;Make it look nice;Enjoy it without your phone
+Draw something near you|20|1|e|cr|BRCS|Paper and pencil|No need to be perfect.|Pick an object;Sketch it;Add shading
+Paint a small picture|30|2|i|cr|BCR|Paint and paper|Play with color.|Pick three colors;Paint anything;Let it dry
+Make a bracelet|30|1|i|cf|BCR|String or beads|Something you can wear or give.|Choose colors;Make the pattern;Tie it off
+Try a new hairstyle|15|1|i|cf|BCX|Brush and hair ties|Switch it up.|Pick a style;Try it;Keep it for tomorrow if you like it
+Take five pretty photos|15|2|e|co|BCXQ|Phone camera|Look for nice light and color.|Pick a theme;Take five;Keep your favorite
+Write in a journal|10|1|i|rc|STRB|Notebook|Get thoughts out of your head.|Write how your day is going;Name one good thing;Name one thing you want
+Make a playlist|15|1|e|fc|BTCR|Music app|For studying or relaxing.|Pick a mood;Add ten songs;Name it
+Call a family member|15|1|e|s|BSTR|Phone|Someone will be happy to hear from you.|Pick who;Call;Ask about their day
 #Faith
 Read one page of Quran with meaning|10|1|e|re|TRSQC|Quran with translation|Slow reading that you actually understand.|Make wudu if you can;Read one page;Read its translation and note one lesson
 Memorize a short surah|20|2|e|ep|MQC|Quran|Add one surah, or a few verses, to your memory.|Listen to a correct recitation;Repeat one verse until smooth;Recite what you learned in your next prayer

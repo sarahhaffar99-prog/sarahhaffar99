@@ -131,3 +131,25 @@ function finishSheet({actId,name,category,mins,taskId,fromTimer}) {
     });
   });
 }
+
+// ---------- I'm Bored: three everyday things to choose from ----------
+let ideas=[]; const ideaSeen=new Set();
+const IDEA_ICONS=[[/tennis|walk|bike|stretch|dance/i,'run'],[/homework|sci oly|deca|test|flashcards/i,'cap'],[/read|book nook/i,'book'],[/lunch|snack|bake/i,'cup'],[/clean|clear|bed|laundry|backpack/i,'folder'],[/routine/i,'sun'],[/outfit|hairstyle|bracelet/i,'scissors'],[/draw|paint/i,'palette'],[/photos/i,'camera'],[/journal/i,'pencil'],[/call/i,'chat']];
+const ideaIcon = a => (IDEA_ICONS.find(([re])=>re.test(a.name))||[0,'sparkle'])[1];
+const ideaPool = () => { const late=new Date().getHours()>=20||new Date().getHours()<7;
+  return LIBRARY.filter(a=>a.category==='Everyday'&&!S.hidden.includes(a.id)&&!(late&&a.loc==='o')); };
+// three different kinds of thing, and nothing repeats until you have seen the rest
+function newIdeas(keep=[]) {
+  const pool=ideaPool(), out=[...keep];
+  if (pool.filter(a=>!ideaSeen.has(a.id)).length<3-out.length) ideaSeen.clear();
+  const rest=shuffle(pool.filter(a=>!out.some(x=>x.id===a.id)));
+  for (const a of [...rest.filter(a=>!ideaSeen.has(a.id)),...rest]) { if(out.length>=3) break;
+    if (!out.some(x=>x.id===a.id||ideaIcon(x)===ideaIcon(a))) out.push(a); }
+  out.forEach(a=>ideaSeen.add(a.id)); ideas=out;
+}
+function viewIdeas() {
+  ideas=ideas.filter(a=>!S.hidden.includes(a.id)); if (ideas.length<3) newIdeas(ideas);
+  return `<h2 class="center">Pick one</h2>${ideas.map(a=>`<div class="card idea"><button class="ideamain" data-a="act-open" data-id="${a.id}"><span class="round">${icon(ideaIcon(a))}</span><span><b>${esc(a.name)}</b><small>${a.mins} min</small></span></button>
+    <div class="grid2"><button class="btn primary" data-a="start" data-id="${a.id}">Start</button><button class="btn" data-a="not-me" data-id="${a.id}">Not for me</button></div></div>`).join('')||'<p class="card muted">You have hidden every idea. Restore some under All activities, “Not interested”.</p>'}
+  <button class="btn wide" data-a="more-ideas">Show 3 others</button>`;
+}

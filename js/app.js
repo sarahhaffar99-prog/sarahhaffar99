@@ -5,7 +5,7 @@ function applyTheme() {
   const t=S.settings.theme, dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const r=document.documentElement; r.dataset.theme=dark?'dark':'light';
   r.dataset.accent=ACCENTS.includes(S.settings.accent)?S.settings.accent:'orchid';
-  const bar={blue:['#c9ddf5','#0b1730'],green:['#cdeadb','#0a1f17'],yellow:['#fff3b0','#191500']}[r.dataset.accent]||['#e8c6e4','#1d0d27'];
+  const bar={rose:['#fff1f5','#1d0d27'],violet:['#f4f1fd','#1d0d27'],blue:['#eff7fd','#0b1730'],green:['#f0f9f3','#0a1f17'],yellow:['#fffaea','#191500']}[r.dataset.accent]||['#fbf0fa','#1d0d27'];
   $('meta[name=theme-color]').content=bar[dark?1:0];
 }
 function viewStats(range='week') {
@@ -40,7 +40,7 @@ function viewFavorites() { return '<h3>Favorites</h3>'+actList(byIds(S.fav),'Tap
 
 function viewSettings() {
   const s=S.settings;
-  return `<div class="card"><h3>You</h3>${f.text('uname','Your first name',s.name,'maxlength="20" autocomplete="given-name"')}${f.text('greeting','Your own greeting (optional)',s.greeting,'maxlength="30" placeholder="Good morning"')}${f.text('focuspref','Preferred focus length (minutes)',s.focusPref,'type="number" inputmode="numeric" min="1" max="720"')}</div>
+  return `<div class="card"><h3>You</h3><div class="profile"><span class="bigav">${avatarHTML()}</span><div><label class="btn small">${s.avatar?'Change photo':'Add a profile picture'}<input type="file" id="avatar-file" accept="image/*" hidden></label>${s.avatar?'<button class="btn small" id="avatar-del">Remove photo</button>':''}</div></div>${f.text('uname','Your first name',s.name,'maxlength="20" autocomplete="given-name"')}${f.text('greeting','Your own greeting (optional)',s.greeting,'maxlength="30" placeholder="Good morning"')}${f.text('focuspref','Preferred focus length (minutes)',s.focusPref,'type="number" inputmode="numeric" min="1" max="720"')}</div>
   <div class="card"><h3>Sync between devices</h3><button class="btn wide" data-a="go" data-v="#sync">${syncInfo?.on?'Sync is on':'Set up sync'}</button></div>
   <div class="card"><h3>Calendar</h3><button class="btn wide" data-a="go" data-v="#calendar">${S.cal.connected?'Google Calendar connected':'Connect Google Calendar'}</button></div>
   <div class="card"><h3>Appearance</h3>${f.sel('theme','Theme',s.theme,[['auto','Match phone'],['light','Light'],['dark','Dark']])}
@@ -81,6 +81,8 @@ function cleanState(d) {
   const P=out.plan, hm=/^\d\d:\d\d$/;
   out.plan=P&&/^\d{4}-\d\d-\d\d$/.test(P.date)&&Array.isArray(P.blocks)?{date:P.date,remind:!!P.remind,blocks:P.blocks.filter(b=>b&&safeId(b.id)&&hm.test(b.start)&&hm.test(b.end)).map(b=>({id:b.id,start:b.start,end:b.end,title:text(b.title,200),type:['task','break','free','habit','fixed'].includes(b.type)?b.type:'task',taskId:safeId(b.taskId)?b.taskId:'',habitId:safeId(b.habitId)?b.habitId:'',fixed:!!b.fixed,moved:!!b.moved}))}:null;
   const t_=out.settings;
+  t_.avatar=typeof t_.avatar==='string'&&t_.avatar.length<4e5&&IMG_DATA.test(t_.avatar)?t_.avatar:'';
+  t_.plant=Object.hasOwn(PLANTS,t_.plant)?t_.plant:'daisy';
   t_.greeting=text(t_.greeting,30); t_.gardenBg=GARDEN_BGS.some(b=>b[0]===t_.gardenBg)?t_.gardenBg:'day';
   t_.gardenFx=GARDEN_FX.some(b=>b[0]===t_.gardenFx)?t_.gardenFx:'none';
   t_.likedCats=(Array.isArray(t_.likedCats)?t_.likedCats:[]).filter(x=>typeof x==='string'&&!/[<>"']/.test(x)).slice(0,30);
@@ -94,6 +96,8 @@ function cleanState(d) {
   if (oldNote) { out.notes.unshift({id:'quick-note',title:'Quick note',body:oldNote.slice(0,20000),cat:'Ideas',pinned:false,fav:false,created:Date.now(),edited:Date.now()}); out.note=''; }
   if (d.settings?.dash && !d.settings.dash.some(x=>x.key==='score')) out.settings.accent='orchid';
   const def=base.settings.widgets, saved=(out.settings.widgets||[]).filter(w=>def.some(x=>x.key===w.key)).map(w=>({key:w.key,size:SIZES.includes(w.size)?w.size:'large',on:w.on!==false}));
+  // Today's schedule was merged into the Daily planner: whoever had it on keeps a planner on Home
+  if ((out.settings.widgets||[]).some(w=>w.key==='schedule'&&w.on!==false)) { const p=saved.find(w=>w.key==='planner'); if(p) p.on=true; else saved.push({key:'planner',size:'large',on:true}); }
   def.forEach((x,i)=>{ if(!saved.some(w=>w.key===x.key)) saved.splice(Math.min(i,saved.length),0,{...x}); }); out.settings.widgets=saved; delete out.settings.dash;
   if (!Array.isArray(out.unlocked)) out.unlocked=[];
   const meta=out.meta&&typeof out.meta==='object'?out.meta:{}; out.meta={setup:!!meta.setup,extras:!!meta.extras};
@@ -126,6 +130,8 @@ function wireSettings() {
   $('[name=greeting]').onchange=e=>{s.greeting=e.target.value.trim();save();toast('Saved');};
   $('[name=focuspref]').onchange=e=>{s.focusPref=Math.min(720,Math.max(1,Math.round(+e.target.value)||25));focusDraft=s.focusPref;save();toast('Saved');};
   $('#notif').onchange=e=>{ if(e.target.checked) askNotifications(true); else {s.notif=false;pushTurnOff(true);save();toast('Notifications off');} };
+  $('#avatar-file').onchange=e=>{ const file=e.target.files[0]; if(file) setAvatar(file); };
+  if ($('#avatar-del')) $('#avatar-del').onclick=()=>{ s.avatar=''; commit('Photo removed'); };
   $('#faithxp').onchange=e=>{s.faithXP=e.target.checked;commit('Saved');};
   $('#sound').onchange=e=>{s.sound=e.target.checked;save();};
   $('#restore').onchange=async e=>{ const file=e.target.files[0]; if(!file) return;
@@ -144,27 +150,28 @@ const PROGRESS=[['#week','Weekly insights'],['#stats','Statistics'],['#achieveme
 const menuButtons = l => l.map(([h,n])=>`<button class="btn wide" data-a="go" data-v="${h}">${n}</button>`).join('');
 const moreSheet = () => sheet('More',`<div class="menu">${menuButtons(MENU)}</div><div class="menu grid2"><button class="btn small" data-a="tour" data-v="0">How it works</button><a class="btn small" href="privacy.html">Privacy</a></div>`);
 const viewProgress = () => `<div class="menu">${menuButtons(PROGRESS)}</div>${recapButton()}`;
-const TITLES={home:'NextMark',progress:'My progress',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'Activity lists',calendar:'Calendar',today:'Today',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
+const TITLES={home:'NextMark',progress:'My progress',discover:'Discover',tasks:'Tasks',habits:'Habits',goals:'Goals',reminders:'Reminders',stats:'Statistics',settings:'Settings',history:'Activity history',focus:'Focus timer',ideas:'I’m Bored',favorites:'Favorites',pause:'Before you scroll',week:'Weekly insights',notes:'Quick notes',note:'Note',planner:'Daily planner',achievements:'Achievements',garden:'My garden',sync:'Sync',library:'Activity library',bored:'Activity lists',calendar:'Calendar',today:'Today',result:'For you',timer:'Timer',habit:'Habit',goal:'Goal'};
 let lastRoute='';
 function render() {
   const [page,arg]=(location.hash.slice(1)||'home').split('/'); const p=TITLES[page]?page:'home';
-  const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,today:viewToday,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
+  const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,ideas:viewIdeas,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,today:viewToday,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
   flushNotes(); dropEmptyNotes(p==='note'?arg:'');
+  if (p!=='today') dayOpen=null;
   const y=scrollY, same=lastRoute===location.hash;
   // hold the page height while redrawing, so the scroll position cannot collapse to the top
   $('#view').style.minHeight=same?$('#view').offsetHeight+'px':'';
   $('#title').textContent=TITLES[p]; document.body.dataset.page=p; if(p!=='home') arranging=false;
   $('#back').hidden=['home','discover','tasks','habits','goals'].includes(p);
   $('#view').innerHTML=views[p](); $('#view').classList.toggle('enter',!same);
-  $$('nav button').forEach(b=>{ const on=b.dataset.v==='#'+(p==='today'?'home':p==='habit'?'habits':p==='goal'?'goals':['result','bored','library','pause','focus','timer'].includes(p)?'discover':p); b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
-  ({home:wireHome,tasks:wireTasks,library:wireLibrary,settings:wireSettings,notes:wireNotes,note:()=>wireNote(arg),planner:wirePlanner,calendar:wireCalendar,reminders:wireReminders})[p]?.();
+  $$('nav button').forEach(b=>{ const on=b.dataset.v==='#'+(p==='today'?'home':p==='habit'?'habits':p==='goal'?'goals':['result','ideas','bored','library','pause','focus','timer'].includes(p)?'discover':p); b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
+  ({home:wireHome,tasks:wireTasks,library:wireLibrary,settings:wireSettings,notes:wireNotes,note:()=>wireNote(arg),planner:wirePlanner,focus:wireFocus,calendar:wireCalendar,reminders:wireReminders})[p]?.();
   scrollTo(0,same?y:0); $('#view').style.minHeight=''; if(same&&scrollY!==y) scrollTo(0,y); lastRoute=location.hash; drawDue(); tick();
 }
 
 const byId=(l,id)=>l.find(x=>x.id===id);
 const ACTIONS={
   close:()=>closeSheet(), go:(id,v)=>go(v), more:moreSheet, back:()=>history.length>1?history.back():go('#home'),
-  score:scoreSheet, 'home-day':(id,v)=>{homeDay=v;render();},
+  score:scoreSheet, 'home-day':(id,v)=>{homeDay=v;render();}, 'day-part':(id,v)=>{dayOpen=v;render();},
   'task-progress':id=>progressSheet(id), ov:(id,v)=>{taskView={date:'',f:v==='done'?'done':v==='overdue'?'overdue':id==='going'?'prog':'every',q:'',search:false};go('#tasks');},
   pray:(id,v)=>{const p=S.prayers[dkey()]||={}; p[v]=!p[v]; commit();},
   quran:(id,v)=>bump(S.quran,+v), water:(id,v)=>bump(S.water,+v),
@@ -185,8 +192,8 @@ const ACTIONS={
   focus:(id,v)=>closeSheet(()=>startFocus(+v)),
   'quest-toggle':id=>toggleQuest(id), 'quest-open':id=>questSheet(id), 'quest-sheet-toggle':id=>closeSheet(()=>toggleQuest(id)),
   'faith-acts':()=>{S.settings.faithActs=!S.settings.faithActs; REC=null; boredCache={}; commit(S.settings.faithActs?'Muslim activities turned on':'Muslim activities hidden');},
-  'focus-custom':()=>{const m=focusFromInputs(); if(m) startFocus(m);},
-  'fav-time-add':()=>{const m=focusFromInputs(); if(!m) return; const l=focusFavs(); if(!l.includes(m)) l.push(m); S.settings.focusFav=l.sort((a,b)=>a-b).slice(-8); commit('Saved as favorite');},
+  'plant':(id,v)=>{ S.settings.plant=v; save(); render(); }, 'dial-step':(id,v)=>setDial(focusDraft+ +v), 'focus-more':()=>{ focusMore=!focusMore; render(); }, 'focus-long':longFocusSheet, 't-more':()=>{ timerMore=!timerMore; render(); },
+  'fav-time-add':()=>{const m=focusDraft; const l=focusFavs(); if(!l.includes(m)) l.push(m); S.settings.focusFav=l.sort((a,b)=>a-b).slice(-8); commit('Saved as favorite');},
   'fav-time-del':(id,v)=>{S.settings.focusFav=focusFavs().filter(m=>m!==+v); commit('Removed');},
   't-reset-timer':()=>{const t=S.timer; t.elapsed=0; t.running=false; t.rang=false; commit('Timer reset');},
   't-duration':durationSheet, 't-stop':stopTimer,
@@ -212,7 +219,8 @@ const ACTIONS={
   another:()=>{ REC=pick(Q)||{none:true}; render(); scrollTo(0,0); },
   extend:()=>{ Q={...Q,time:Q.time+15,custom:true}; const n=pick(Q,{filter:a=>a.mins>Q.time-15}); REC=n||{none:true}; render(); scrollTo(0,0); },
   free:()=>{ const m=Math.min(600,freeTime().mins||Q.time); Q.time=m; Q.custom=!TIMES.includes(m); render(); },
-  bored:()=>surprise(),
+  bored:()=>{ newIdeas(); go('#ideas'); }, 'more-ideas':()=>{ newIdeas(); render(); scrollTo(0,0); },
+  'not-me':id=>{ S.hidden.push(id); commit('Got it. You won’t see that again.'); },
   save:id=>{ if(!S.saved.includes(id)) S.saved.unshift(id); else S.saved=S.saved.filter(x=>x!==id); commit(S.saved.includes(id)?'Saved for later':'Removed from saved'); },
   taste:(id,v)=>{ if(S.taste[id]===+v) delete S.taste[id]; else S.taste[id]=+v; const off=S.taste[id]===-1; commit(off?'Noted. You’ll see less like this.':S.taste[id]?'Noted. More like this.':'Cleared'); if(off){ seen.add(id); REC=pick(Q||defaultQ())||{none:true}; render(); scrollTo(0,0); } },
   likes:()=>likesSheet(),

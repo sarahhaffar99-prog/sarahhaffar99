@@ -1,5 +1,39 @@
 # What changed in this version
 
+- All six colors are now pastel.
+
+---
+
+# Previous version
+
+- I'm Bored now offers three everyday things to choose from, such as cleaning your desk, homework or a walk. "Not for me" hides one for good.
+
+---
+
+# Previous version
+
+- Five plants to choose from for the focus timer.
+- Today's tasks: line icons, soft colors and clearer cards with Edit, plus + Task and + Event at the top.
+
+---
+
+# Previous version
+
+- Focus timer: drag the dial to pick a time, then watch a plant grow while you focus. Favorites and history are one tap away.
+- Today's tasks (Show all): Morning, Afternoon, Evening and Any time blocks, with one open at a time.
+
+---
+
+# Previous version
+
+- Fixed: adding a photo to a note removed the photo and any words after it.
+- Add a profile picture in More > Settings > You. It shows at the top of Home.
+- "Today's schedule" is gone. Daily planner stays, and takes its place on Home if you had the schedule there.
+
+---
+
+# Previous version
+
 - New colors: Blue, Green and Yellow (More > Settings > Appearance).
 - Fixed: photos and text in Notes could be lost after choosing a photo or leaving the app for a moment.
 - Home has shortcuts to Calendar, Notes, Planner and Focus.

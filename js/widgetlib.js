@@ -1,11 +1,11 @@
 // Widget library, sizes, drag and drop, and layout reset.
 const SIZES=['small','medium','large'];
-const WCAT={'Tasks and productivity':['today','upcoming','overview','priorities','reminders'],'Calendar and scheduling':['calendar','schedule','planner','countdown'],
+const WCAT={'Tasks and productivity':['today','upcoming','overview','priorities','reminders'],'Calendar and scheduling':['calendar','planner','countdown'],
   'Focus and timers':['focus'],'Goals and habits':['goals','streak','prayer','quran','dhikr','water','reading','sleep'],'Daily quests':['quests'],
   'Achievements and XP':['badges','garden'],'Discover activities':['generator','quick','dayact','saved'],'Notes':['note'],
   'Progress and statistics':['score','ring','chart','month','insights'],'Personalization':['mood','quote']};
 const WDESC={today:'Today’s tasks with one-tap timers.',generator:'One tap to a suggestion.',score:'How today is going.',upcoming:'What is due after today.',overview:'Totals: active, done, in progress, overdue.',calendar:'This week at a glance.',
-  streak:'Your habit streaks.',goals:'Progress on your goals.',schedule:'Today only: now, next and breaks.',planner:'A suggested plan for your day.',insights:'Your last seven days.',reminders:'Your next reminders.',quote:'A new line each day.',
+  streak:'Your habit streaks.',goals:'Progress on your goals.',planner:'A suggested plan for your day.',insights:'Your last seven days.',reminders:'Your next reminders.',quote:'A new line each day.',
   prayer:'Tick off the five prayers.',quran:'Count pages read.',dhikr:'Tap to count.',quests:'Four small wins a day.',ring:'A ring that fills as you finish things.',
   mood:'Note how you feel.',priorities:'The three tasks that matter most.',countdown:'Days until something.',note:'Your latest notes.',focus:'Start a focus session.',
   chart:'Your week as bars.',water:'Count glasses.',garden:'A plant that grows with your level.',quick:'Pick by the time you have.',dayact:'One idea each day.',
@@ -24,7 +24,7 @@ function resetLayout() {
     S.settings.widgets=DEFAULTS().settings.widgets; save(); render(); toast('Layout reset'); });
 }
 const PRESETS={'Tasks':[['upcoming','large'],['overview','large'],['priorities','large'],['planner','large'],['quests','large']],
-  'Focus':[['focus','small'],['ring','small'],['schedule','large'],['planner','large'],['note','small']],
+  'Focus':[['focus','small'],['ring','small'],['planner','large'],['note','small']],
   'Calm':[['quote','large'],['garden','large'],['mood','small'],['note','small'],['streak','large']],
   'Favorites':null};
 function applyPreset(name) {
@@ -61,7 +61,7 @@ function wlistHTML() {
   if (wlib.cat==='Favorites') return group('Favorite widgets',keys.filter(k=>S.settings.favWidgets.includes(k)))||'<p class="muted">Tap the heart on a widget to keep it here.</p>';
   if (wlib.cat==='On home') return group('On your home screen',keys.filter(k=>wslot(k)?.on&&unlocked(k)))||'<p class="muted">Nothing yet.</p>';
   if (wlib.cat==='Suggested') {
-    const want=[S.tasks.length&&'priorities',S.habits.length&&'streak',S.goals.length&&'goals',focusLog().length&&'focus','quests','upcoming','quick','ring','schedule','calendar'].filter(Boolean);
+    const want=[S.tasks.length&&'priorities',S.habits.length&&'streak',S.goals.length&&'goals',focusLog().length&&'focus','quests','upcoming','quick','ring','planner','calendar'].filter(Boolean);
     return group('Recommended for you',[...new Set(want)].filter(k=>unlocked(k)&&!wslot(k)?.on).slice(0,5))||'<p class="muted">You already have the suggested ones.</p>'; }
   if (wlib.cat==='Recent') { const a=S.settings.added||{};
     return group('Recently added',Object.keys(a).filter(k=>WIDGETS[k]&&wslot(k)?.on).sort((x,y)=>a[y]-a[x]).slice(0,6))||'<p class="muted">Widgets you add will show here.</p>'; }

@@ -9,7 +9,7 @@ const IMG_DATA=/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/, IMG_
 // Rich text is rebuilt from an allow-list, so nothing pasted or restored can carry scripts or styles.
 const TAGS={DIV:'div',P:'div',BR:'br',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',H1:'h2',H2:'h2',H3:'h3',UL:'ul',OL:'ol',LI:'li',IMG:'img'};
 function cleanHTML(html) {
-  const src=new DOMParser().parseFromString(String(html||'').slice(0,100000),'text/html').body, out=document.createElement('div');
+  const src=new DOMParser().parseFromString(String(html||'').replace(/ src="data:[^"]*"/g,'').slice(0,200000),'text/html').body, out=document.createElement('div');
   const walk=(from,to)=>from.childNodes.forEach(c=>{
     if (c.nodeType===3) return to.append(c.textContent);
     if (c.nodeType!==1 || /^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|SVG|MATH)$/i.test(c.tagName)) return;

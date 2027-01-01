@@ -1,4 +1,4 @@
-// Task overview (totals), Today's schedule (today only) and Upcoming (after today) each answer a different question.
+// Task overview (totals) and Upcoming (after today) each answer a different question.
 const isOverdue = t => !t.doneAt && statusOf(t).key==='late';
 const inProgress = t => !t.doneAt && !isOverdue(t) && (t.startedAt||pctOf(t)>0);
 function overviewStats() {
@@ -21,33 +21,39 @@ function todayItems() {
   return out.sort((a,b)=>a.s-b.s);
 }
 const hhmm = ms => new Date(ms).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
-function scheduleWidget(L) {
-  const now=Date.now(), items=todayItems(), timed=items.filter(x=>x.s);
-  const cur=timed.find(x=>x.s<=now&&x.e>now&&!x.done), next=timed.find(x=>x.s>now&&!x.done&&!x.brk);
-  const untimed=S.tasks.filter(t=>!t.doneAt&&t.date===dkey()&&!t.time&&!(S.plan?.date===dkey()&&S.plan.blocks.some(b=>b.taskId===t.id))).length;
-  const head=`<div class="nownext"><div><small>Now</small><b>${cur?esc(cur.title):'Nothing scheduled'}</b></div><div><small>Next</small><b>${next?esc(next.title)+' · '+hhmm(next.s):'Nothing else today'}</b></div></div>`;
-  const row=x=>`<button class="wrow agenda ${x===cur?'cur':''} ${x.done||(x.e&&x.e<=now)?'past':''}" data-a="${x.a}" data-id="${esc(x.id||'')}" data-v="${x.v||''}"><small>${x.s?hhmm(x.s)+' – '+hhmm(x.e):'All day'} · ${x.kind}</small><span>${esc(x.title)}</span></button>`;
-  const from=Math.max(0,items.findIndex(x=>!x.done&&(!x.e||x.e>now))), max=L?4:2, start=Math.min(from,Math.max(0,items.length-max));
-  const list=items.slice(start,start+max);
-  return wcard('Today’s schedule',head+list.map(row).join('')+
-    (untimed?`<p class="muted">${untimed} ${untimed===1?'task':'tasks'} today without a time.</p>`:'')+`<button class="btn small wide" data-a="go" data-v="#today">Show all${items.length>list.length?' ('+items.length+')':''}</button><button class="btn small wide" data-a="go" data-v="#planner">Plan my day</button>`,'','#today');
-}
 function todayWidget(L) {
   const l=S.tasks.filter(t=>!t.doneAt&&t.date&&t.date<=dkey()).sort((a,b)=>a.order-b.order), show=l.slice(0,L?4:2);
   const rows=show.map(t=>`<li class="item"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="Mark done: ${esc(t.name)}"></button><button class="grow" data-a="task-progress" data-id="${t.id}"><b>${esc(t.name)}</b></button>${trackOf(t)==='check'?'':trackOf(t)==='time'?timerButton(t):`<button class="btn small" data-a="task-progress" data-id="${t.id}">Update</button>`}</li>`).join('');
   return wcard('Today',(rows?`<ul class="list">${rows}</ul>`:'<p class="muted">Nothing for today. Add one thing you want to do.</p>')+`<button class="btn small wide" data-a="go" data-v="#today">Show all${l.length>show.length?' ('+l.length+')':''}</button>`,'','#today');
 }
-// The whole day on one page: the timed schedule first, then every other task for today.
+// The whole day in coloured blocks, with only one open so it never becomes a wall of words.
+let dayOpen=null;   // null = choose by the time of day
+const DAY_PARTS=[['morning','sunrise','Morning'],['noon','sun','Afternoon'],['evening','moon','Evening'],['any','clock','Any time']];
+const partOf = ms => { if(!ms) return 'any'; const h=new Date(ms).getHours(); return h<12?'morning':h<17?'noon':'evening'; };
+function todayBlocks() {
+  const d=dkey(), out=[], timed=todayItems().filter(x=>!x.brk), shown=new Set(timed.map(x=>x.id));
+  for (const x of timed) { const t=x.id&&x.a==='task-progress'&&S.tasks.find(v=>v.id===x.id);
+    out.push({part:partOf(x.s),title:x.title,when:x.s?hhmm(x.s):'All day',task:t||null,done:t?!!t.doneAt:!!(x.e&&x.e<=Date.now()),a:x.a,id:x.id,v:x.v}); }
+  S.tasks.filter(t=>!shown.has(t.id) && (t.doneAt ? dkey(new Date(t.doneAt))===d : t.date&&t.date<=d)).sort((a,b)=>a.order-b.order)
+    .forEach(t=>out.push({part:'any',title:t.name,when:t.date&&t.date<d?'From '+fmtDate(t.date):'',task:t,done:!!t.doneAt}));
+  return out;
+}
 function viewToday() {
-  const now=Date.now(), d=dkey(), items=todayItems(), shown=new Set(items.map(x=>x.id));
-  const rest=S.tasks.filter(t=>!shown.has(t.id) && (t.doneAt ? dkey(new Date(t.doneAt))===d : t.date&&t.date<=d)).sort((a,b)=>(!!a.doneAt-!!b.doneAt)||a.order-b.order);
-  const row=x=>`<button class="wrow agenda ${x.s&&x.s<=now&&x.e>now&&!x.done?'cur':''} ${x.done||(x.e&&x.e<=now)?'past':''}" data-a="${x.a}" data-id="${esc(x.id||'')}" data-v="${x.v||''}"><small>${x.s?hhmm(x.s)+' – '+hhmm(x.e):'All day'} · ${x.kind}</small><span>${esc(x.title)}</span></button>`;
-  const task=t=>`<li class="item ${t.doneAt?'done':''}"><button class="check-btn p-${t.priority}" data-a="task-toggle" data-id="${t.id}" aria-label="${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${t.doneAt?'✓':''}</button><button class="grow" data-a="task-open" data-id="${t.id}"><b>${esc(t.name)}</b><small>${t.date&&t.date<d?'From '+esc(fmtDate(t.date)):esc(t.category)}</small></button></li>`;
-  return `<p class="muted center">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>
-  ${items.length?`<h3>Schedule</h3><div class="card">${items.map(row).join('')}</div>`:''}
-  ${rest.length?`<h3>${items.length?'Any time':'Tasks'}</h3><ul class="list card">${rest.map(task).join('')}</ul>`:''}
-  ${items.length||rest.length?'':empty('calendar','Nothing planned today.')}
-  <button class="btn primary wide" data-a="task-new">${icon('plus')} New task</button><button class="btn wide" data-a="go" data-v="#planner">Plan my day</button>`;
+  const all=todayBlocks(), left=k=>all.filter(x=>x.part===k&&!x.done).length;
+  const now=partOf(Date.now()), order=['morning','noon','evening'];
+  const open=dayOpen??([now,...order.slice(order.indexOf(now)+1),'any',...order].find(left)||'');
+  const row=x=>{ const t=x.task, a=t?(t.doneAt?'task-open':'task-progress'):x.a, id=t?t.id:x.id;
+    const info=t?[x.done?'Done':'To do',x.when.startsWith('From')?x.when:'',t.priority&&t.priority[0].toUpperCase()+t.priority.slice(1),t.category,String(t.desc||'').slice(0,60)].filter(Boolean).join(' · '):x.done?'Finished':'';
+    const time=x.when&&!x.when.startsWith('From')?x.when:'';
+    return `<li class="drow ${x.done?'done':''}"><button class="dmain" data-a="${a}" data-id="${esc(id||'')}" data-v="${x.v||''}">${time?`<small>${esc(time)}</small>`:''}<b>${esc(x.title)}</b>${info?`<small>${esc(info)}</small>`:''}</button>
+    <div class="dside">${t?`<button class="check-btn" data-a="task-toggle" data-id="${t.id}" aria-label="${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${t.doneAt?'✓':''}</button><button class="dedit" data-a="task-edit" data-id="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`:x.a==='ev-open'?`<button class="dedit" data-a="ev-open" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.title)}">Edit</button>`:''}</div></li>`; };
+  const block=([k,pic,name])=>{ const l=all.filter(x=>x.part===k).sort((a,b)=>a.done-b.done), n=left(k); if(k==='any'&&!l.length) return '';
+    const isOpen=open===k&&l.length>0;
+    return `<section class="dpart ${k} ${isOpen?'open':''}"><button class="dhead" data-a="day-part" data-v="${isOpen?'':k}" aria-expanded="${isOpen}" ${l.length?'':'disabled'}>${icon(pic)}<b>${name}</b><small>${!l.length?'Nothing':n?n+' to do':'All done'}</small>${l.length?`<i>${isOpen?'▾':'›'}</i>`:'<i></i>'}</button>
+    ${isOpen?`<ul>${l.map(row).join('')}</ul>`:''}</section>`; };
+  return `<div class="dtop"><h2>${new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</h2><button class="btn primary" data-a="task-new">+ Task</button><button class="btn" data-a="ev-new">+ Event</button></div>
+  ${DAY_PARTS.map(block).join('')}
+  <button class="btn wide" data-a="go" data-v="#planner">Plan my day</button>`;
 }
 // Strictly after today: tomorrow, the rest of this week, then later deadlines.
 function upcomingGroups() {
