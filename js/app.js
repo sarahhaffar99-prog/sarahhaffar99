@@ -51,7 +51,7 @@ function viewSettings() {
   <div class="card"><h3>Your data</h3><p class="muted">Saved on this device automatically${syncInfo?.on?', and online when synced':''}. Clearing browser or site data erases the device copy, so back up now and then.</p><p class="muted">Last backup file: ${S.meta.backupAt?fmtWhen(S.meta.backupAt):'never'}</p>
   <button class="btn wide" data-a="backup">Back up everything (JSON)</button><label class="btn wide">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label>
   <button class="btn wide" data-a="csv">Export tasks as spreadsheet (CSV)</button><button class="btn wide" data-a="snap">Download the automatic safety copy</button><p id="persist" class="muted"></p><button class="btn danger wide" data-a="reset">Reset all data</button></div>
-  <p class="muted center">NextMark version 52</p>
+  <p class="muted center">NextMark version 53</p>
   <div class="card"><h3>App</h3>${installEvt?'<button class="btn primary wide" data-a="install">Install NextMark</button>':'<p class="muted">To install: open your browser menu and choose “Install app” or “Add to Home screen”.</p>'}<p class="muted">Offline: ${navigator.serviceWorker?.controller?'ready':'available after the first online visit over HTTPS'}</p></div>`;
 }
 // Accept only the expected shapes from a backup file.
@@ -72,6 +72,8 @@ function cleanState(d) {
   out.habits.forEach(h=>{ h.color=OLD_COLORS[h.color]||(/^#[0-9a-f]{6}$/i.test(h.color)?h.color:COLORS[0]); });
   out.habits.forEach(h=>{ if(!h.id||!h.log||!Array.isArray(h.days)) throw new Error('Bad habit'); });
   out.goals.forEach(g=>{ if(!g.id||!Array.isArray(g.milestones)) throw new Error('Bad goal'); });
+  out.goals.forEach(g=>{ if(!['steps','number','days','slider'].includes(g.measure)) delete g.measure;
+    g.target=Math.max(1,+g.target||1); g.count=Math.max(0,+g.count||0); g.unit=String(g.unit||'').slice(0,20); g.days=(Array.isArray(g.days)?g.days:[]).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)); });
   out.cal={...base.cal,...out.cal}; if(!Array.isArray(out.cal.events)) out.cal.events=[];
   const text=(v,n)=>String(v??'').slice(0,n), safeId=v=>/^[\w@.:-]{1,220}$/.test(v);
   out.cal.imported=(Array.isArray(out.cal.imported)?out.cal.imported:[]).filter(e=>e&&Number.isFinite(+e.start)).slice(-2000).map(e=>({uid:text(e.uid,230).replace(/[<>"'&]/g,'_'),base:text(e.base,230),rid:+e.rid||0,title:text(e.title,200),where:text(e.where,200),start:+e.start,len:Math.max(0,+e.len||0),allDay:!!e.allDay,rrule:text(e.rrule,300),ex:Array.isArray(e.ex)?e.ex.map(Number):[],busy:e.busy!==false}));
@@ -248,6 +250,10 @@ const ACTIONS={
   'habit-day':(id,v)=>{setDay(byId(S.habits,id),v); commit();},
   cal:(id,v)=>{calMonth[id]=Math.min(0,(calMonth[id]||0)+(+v));render();},
   'habit-del':id=>removeItem('habits',id,()=>go('#habits')),
+  'goal-add':(id,v)=>{ const g=byId(S.goals,id), n=+$('#gamt').value; if(!(n>0)) return toast('Type an amount first.'); g.count=Math.max(0,Math.round(((g.count||0)+n*v)*100)/100); commit(); },
+  'goal-day':id=>{ const g=byId(S.goals,id), k=dkey(); g.days=(g.days||[]).includes(k)?g.days.filter(x=>x!==k):[...(g.days||[]),k]; commit(); },
+  'ms-big':(id,v)=>{ const m=byId(byId(S.goals,id).milestones,v); m.big=!m.big; commit(); },
+  organize:organizeHome,
   'goal-new':()=>goalForm(), 'goal-edit':id=>goalForm(id), gterm:(id,v)=>{goalTerm=v;render();},
   'goal-del':id=>removeItem('goals',id,()=>go('#goals')),
   ms:(id,v)=>{const m=byId(byId(S.goals,id).milestones,v); m.done=!m.done; m.doneAt=m.done?Date.now():null; commit();},

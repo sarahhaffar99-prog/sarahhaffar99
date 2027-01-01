@@ -117,7 +117,7 @@ const DIAL_C=2*Math.PI*120;
 const dialPos = m => { const part=m%60||60, a=part/60*2*Math.PI; return {cx:150+120*Math.sin(a),cy:150-120*Math.cos(a),dash:part/60*DIAL_C+' '+DIAL_C}; };
 const dialNum = m => m<60?String(m):Math.floor(m/60)+':'+pad(m%60);
 const dialUnit = m => m<60?(m===1?'minute':'minutes'):m===60?'hour':'hours';
-const QUICK_FOCUS=[15,25,45,60,90,120,180,240];
+const QUICK_FOCUS=[60,120,180,240];
 function viewFocus() {
   const log=focusLog(), d=dkey(), week=+addDays(parseKey(d),-6);
   const sum=l=>l.reduce((a,h)=>a+h.minutes,0);

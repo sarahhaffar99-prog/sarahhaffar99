@@ -76,10 +76,21 @@ function habitStats(h, now=new Date()) {
 }
 
 // ---------- goals ----------
+// Days counted for a goal: your own check-ins, plus days a linked habit was done since the goal began.
+function goalDays(S, g) {
+  const from=dkey(new Date(g.created||0)), out=new Set(g.days||[]);
+  for (const h of S.habits||[]) if (h.goalId===g.id) for (const [k,v] of Object.entries(h.log||{})) if (v==='done'&&k>=from) out.add(k);
+  return out.size;
+}
 function goalProgress(S, g) {
-  const items=[...g.milestones.map(m=>m.done?1:0),
-    ...S.tasks.filter(t=>t.goalId===g.id).map(t=>t.doneAt?1:pctOf(t)*0.009)];
-  return items.length ? Math.round(items.reduce((a,b)=>a+b,0)/items.length*100) : (g.manual||0);
+  if (g.measure==='number') return Math.min(100,Math.floor((g.count||0)/(g.target||1)*100));
+  if (g.measure==='days') return Math.min(100,Math.floor(goalDays(S,g)/(g.target||1)*100));
+  if (g.measure==='slider') return g.manual||0;
+  // steps: a big step counts three times as much as a small one
+  const items=[...g.milestones.map(m=>[m.done?1:0,m.big?3:1]),
+    ...S.tasks.filter(t=>t.goalId===g.id).map(t=>[t.doneAt?1:pctOf(t)*0.009,1])];
+  const all=items.reduce((a,[,w])=>a+w,0);
+  return all ? Math.round(items.reduce((a,[v,w])=>a+v*w,0)/all*100) : (g.manual||0);
 }
 const STOP = new Set('the and for with learn learning goal more better get new become want my your of to in on a an be at is it this that some start make improve practice skill skills week month year daily every day'.split(' '));
 const GOAL_CATS = {'Faith':['Faith'],'Learning':['Learning','School'],'School':['School','Learning'],'Creative':['Creativity','Arts & crafts','Photography'],

@@ -1,5 +1,14 @@
 # What changed in this version
 
+- Version 53.
+- Focus timer quick times are now 1, 2, 3 and 4 hours.
+- Goals: measure by steps, a number, days, or your own percent. Big and small steps, and an on-track check.
+- New "Organize my Home" button that removes gaps (with Undo).
+
+---
+
+# Previous version
+
 - Version 52. Check it at the bottom of Settings.
 - Focus timer goes past one hour: keep turning the ring, or tap a quick time.
 - More medium and high energy activities, and your energy level now counts much more.

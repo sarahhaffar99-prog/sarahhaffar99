@@ -89,6 +89,25 @@ function widgetSheet() {
 }
 
 // ---------- arranging ----------
+// Packs Home: no forced heights, half widgets sit in pairs, and a widget with no partner goes full width.
+const COMPACT=['ring','countdown','mood','dayact','quran','dhikr','water','reading','sleep'];
+function organizeHome() {
+  const all=S.settings.widgets, before=JSON.stringify(all);
+  const on=w=>w.on&&WIDGETS[w.key]&&unlocked(w.key)&&(extrasOn()||!EXTRA_WIDGETS.includes(w.key));
+  const queue=all.filter(on), out=[], half=w=>w.key!=='generator'&&(w.size==='small'||COMPACT.includes(w.key));   // the main card stays big
+  queue.forEach(w=>delete w.h);
+  while (queue.length) {
+    const w=queue.shift();
+    if (!half(w)) { w.size='large'; out.push(w); continue; }
+    const i=queue.findIndex(half);
+    if (i<0) { w.size='large'; out.push(w); continue; }
+    const mate=queue.splice(i,1)[0]; w.size=mate.size='small'; out.push(w,mate);
+  }
+  let n=0; S.settings.widgets=all.map(w=>on(w)?out[n++]:w); arranging=false;
+  if (JSON.stringify(S.settings.widgets)===before) { render(); return toast('Your Home screen is already neat.'); }
+  save(); render(); scrollTo(0,0);
+  undoToast('Home organized.',()=>{ S.settings.widgets=JSON.parse(before); commit('Restored'); });
+}
 function toolsHTML(w) {
   const n=WIDGETS[w.key].name, full=w.size!=='small';
   return `<div class="wtools"><button class="grip" data-wgrip="${w.key}" aria-label="Drag ${n}">${icon('grip')} Move</button>

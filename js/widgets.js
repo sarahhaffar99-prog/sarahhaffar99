@@ -92,9 +92,10 @@ let arranging=false, booted=false;
 const quickAdd = () => `<div class="row create"><button class="btn primary pillbtn" data-a="task-new">${icon('plus')} New task</button><button class="round" data-a="rem-new" aria-label="New reminder">${icon('bell')}</button></div>`;
 function widgetGrid() {
   const shown=S.settings.widgets.filter(w=>w.on&&WIDGETS[w.key]&&unlocked(w.key)&&(extrasOn()||!EXTRA_WIDGETS.includes(w.key)));
-  return `${shown.some(w=>w.key==='generator')&&!arranging?'':quickAdd()}<div class="wgrid ${arranging?'arranging':''}" id="wgrid">${shown.map(w=>`<div class="wslot ${w.size}" data-key="${w.key}" ${w.h?`style="--wh:${w.h}px"`:''}>${arranging?toolsHTML(w):''}
-    <div class="wbody" ${arranging?'inert':''}>${widgetHTML(w.key,w.size)}${w.key==='generator'&&!arranging?quickAdd():''}</div>${arranging?handleHTML(w):''}</div>`).join('')}</div>
+  return `${shown.some(w=>w.key==='generator'&&w.size!=='small')&&!arranging?'':quickAdd()}<div class="wgrid ${arranging?'arranging':''}" id="wgrid">${shown.map(w=>`<div class="wslot ${w.size}" data-key="${w.key}" ${w.h?`style="--wh:${w.h}px"`:''}>${arranging?toolsHTML(w):''}
+    <div class="wbody" ${arranging?'inert':''}>${widgetHTML(w.key,w.size)}${w.key==='generator'&&w.size!=='small'&&!arranging?quickAdd():''}</div>${arranging?handleHTML(w):''}</div>`).join('')}</div>
     ${arranging?'<p class="muted">Drag “Move” to move a widget. Pull the corner ⤡ down for taller, or sideways for half or full width.</p><div class="row"><button class="btn" data-a="w-all">Add all</button><button class="btn" data-a="w-reset">Reset layout</button></div>':''}
+    <button class="btn primary wide" data-a="organize">✨ Organize my Home</button>
     <div class="row wrap"><button class="btn" data-a="arrange">${arranging?'✓ Done':'Arrange and resize'}</button><button class="btn" data-a="widgets">${icon('plus')} Widgets</button></div>`;
 }
 function moveWidget(key,dir) {
