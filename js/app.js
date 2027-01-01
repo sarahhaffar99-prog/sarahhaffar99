@@ -51,6 +51,7 @@ function viewSettings() {
   <div class="card"><h3>Your data</h3><p class="muted">Saved on this device automatically${syncInfo?.on?', and online when synced':''}. Clearing browser or site data erases the device copy, so back up now and then.</p><p class="muted">Last backup file: ${S.meta.backupAt?fmtWhen(S.meta.backupAt):'never'}</p>
   <button class="btn wide" data-a="backup">Back up everything (JSON)</button><label class="btn wide">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label>
   <button class="btn wide" data-a="csv">Export tasks as spreadsheet (CSV)</button><button class="btn wide" data-a="snap">Download the automatic safety copy</button><p id="persist" class="muted"></p><button class="btn danger wide" data-a="reset">Reset all data</button></div>
+  <p class="muted center">NextMark version 52</p>
   <div class="card"><h3>App</h3>${installEvt?'<button class="btn primary wide" data-a="install">Install NextMark</button>':'<p class="muted">To install: open your browser menu and choose “Install app” or “Add to Home screen”.</p>'}<p class="muted">Offline: ${navigator.serviceWorker?.controller?'ready':'available after the first online visit over HTTPS'}</p></div>`;
 }
 // Accept only the expected shapes from a backup file.
@@ -68,6 +69,7 @@ function cleanState(d) {
   walk(out,'');
   for (const k of ['fav','saved','hidden']) if (out[k].some(x=>typeof x!=='string'||/[<>"'&]/.test(x))) throw new Error('Bad '+k);
   out.tasks.forEach(t=>{ if(!t.id||!Array.isArray(t.subtasks)||!t.repeat) throw new Error('Bad task'); });
+  out.habits.forEach(h=>{ h.color=OLD_COLORS[h.color]||(/^#[0-9a-f]{6}$/i.test(h.color)?h.color:COLORS[0]); });
   out.habits.forEach(h=>{ if(!h.id||!h.log||!Array.isArray(h.days)) throw new Error('Bad habit'); });
   out.goals.forEach(g=>{ if(!g.id||!Array.isArray(g.milestones)) throw new Error('Bad goal'); });
   out.cal={...base.cal,...out.cal}; if(!Array.isArray(out.cal.events)) out.cal.events=[];
@@ -95,7 +97,7 @@ function cleanState(d) {
   const oldNote=String(d.note||'').trim();
   if (oldNote) { out.notes.unshift({id:'quick-note',title:'Quick note',body:oldNote.slice(0,20000),cat:'Ideas',pinned:false,fav:false,created:Date.now(),edited:Date.now()}); out.note=''; }
   if (d.settings?.dash && !d.settings.dash.some(x=>x.key==='score')) out.settings.accent='orchid';
-  const def=base.settings.widgets, saved=(out.settings.widgets||[]).filter(w=>def.some(x=>x.key===w.key)).map(w=>({key:w.key,size:SIZES.includes(w.size)?w.size:'large',on:w.on!==false}));
+  const def=base.settings.widgets, saved=(out.settings.widgets||[]).filter(w=>def.some(x=>x.key===w.key)).map(w=>({key:w.key,size:SIZES.includes(w.size)?w.size:'large',on:w.on!==false,...(+w.h>=80&&+w.h<=700?{h:Math.round(+w.h)}:{})}));
   // Today's schedule was merged into the Daily planner: whoever had it on keeps a planner on Home
   if ((out.settings.widgets||[]).some(w=>w.key==='schedule'&&w.on!==false)) { const p=saved.find(w=>w.key==='planner'); if(p) p.on=true; else saved.push({key:'planner',size:'large',on:true}); }
   def.forEach((x,i)=>{ if(!saved.some(w=>w.key===x.key)) saved.splice(Math.min(i,saved.length),0,{...x}); }); out.settings.widgets=saved; delete out.settings.dash;
@@ -156,6 +158,7 @@ function render() {
   const [page,arg]=(location.hash.slice(1)||'home').split('/'); const p=TITLES[page]?page:'home';
   const views={home:viewHome,progress:viewProgress,discover:viewDiscover,tasks:viewTasks,habits:viewHabits,goals:viewGoals,reminders:viewReminders,stats:()=>viewStats(arg==='month'?'month':'week'),settings:viewSettings,history:viewHistory,focus:viewFocus,ideas:viewIdeas,favorites:viewFavorites,pause:viewPause,week:viewWeek,library:viewLibrary,bored:viewBored,calendar:viewCalendar,today:viewToday,result:viewResult,timer:viewTimer,habit:()=>viewHabit(arg),goal:()=>viewGoal(arg),notes:viewNotes,note:()=>viewNote(arg),planner:viewPlanner,achievements:viewAchievements,garden:viewGarden,sync:viewSync};
   flushNotes(); dropEmptyNotes(p==='note'?arg:'');
+  if (p==='note' && lastRoute===location.hash && keepEditor(arg)) { drawDue(); tick(); return; }
   if (p!=='today') dayOpen=null;
   const y=scrollY, same=lastRoute===location.hash;
   // hold the page height while redrawing, so the scroll position cannot collapse to the top
@@ -192,7 +195,7 @@ const ACTIONS={
   focus:(id,v)=>closeSheet(()=>startFocus(+v)),
   'quest-toggle':id=>toggleQuest(id), 'quest-open':id=>questSheet(id), 'quest-sheet-toggle':id=>closeSheet(()=>toggleQuest(id)),
   'faith-acts':()=>{S.settings.faithActs=!S.settings.faithActs; REC=null; boredCache={}; commit(S.settings.faithActs?'Muslim activities turned on':'Muslim activities hidden');},
-  'plant':(id,v)=>{ S.settings.plant=v; save(); render(); }, 'dial-step':(id,v)=>setDial(focusDraft+ +v), 'focus-more':()=>{ focusMore=!focusMore; render(); }, 'focus-long':longFocusSheet, 't-more':()=>{ timerMore=!timerMore; render(); },
+  'plant':(id,v)=>{ S.settings.plant=v; save(); render(); }, 'dial-set':(id,v)=>setDial(+v), 'dial-step':(id,v)=>setDial(focusDraft+ +v), 'focus-more':()=>{ focusMore=!focusMore; render(); }, 'focus-long':longFocusSheet, 't-more':()=>{ timerMore=!timerMore; render(); },
   'fav-time-add':()=>{const m=focusDraft; const l=focusFavs(); if(!l.includes(m)) l.push(m); S.settings.focusFav=l.sort((a,b)=>a-b).slice(-8); commit('Saved as favorite');},
   'fav-time-del':(id,v)=>{S.settings.focusFav=focusFavs().filter(m=>m!==+v); commit('Removed');},
   't-reset-timer':()=>{const t=S.timer; t.elapsed=0; t.running=false; t.rang=false; commit('Timer reset');},

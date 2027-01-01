@@ -1,5 +1,19 @@
 # What changed in this version
 
+- Version 52. Check it at the bottom of Settings.
+- Focus timer goes past one hour: keep turning the ring, or tap a quick time.
+- More medium and high energy activities, and your energy level now counts much more.
+- Notes: pictures side by side, and a trash button to delete a whole note (with Undo).
+- Fixed: a picture could vanish if the screen redrew while you were choosing it.
+- Planner: make your own plan, and drag items to reorder them.
+- Widgets: drag to move, pull the corner to set height and width.
+- Tasks: one tap on the circle marks it done.
+- New pastel habit colors that are easy to tell apart.
+
+---
+
+# Previous version
+
 - All six colors are now pastel.
 
 ---

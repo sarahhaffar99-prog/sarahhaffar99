@@ -1,4 +1,6 @@
-const COLORS=['#9a4de0','#d6317f','#7b5be6','#c43fb4','#e5679f','#6a3fc0','#b0487a'];
+const COLORS=['#ff8fb8','#ff8a80','#ffad5c','#ffd447','#7fd67f','#4fd1c5','#74b4ff','#b99aff'];
+// habits saved with the earlier colours move to the nearest new one
+const OLD_COLORS={'#9a4de0':'#b99aff','#d6317f':'#ff8fb8','#7b5be6':'#74b4ff','#c43fb4':'#ff8a80','#e5679f':'#ffad5c','#6a3fc0':'#4fd1c5','#b0487a':'#7fd67f'};
 const ICONS=['book','pencil','leaf','goals','folder','tool','phoneoff','run','drop','sparkle','palette','mosque','beads','moon','cup','chat'];
 let calMonth={}, goalTerm='all';
 function habitForm(id) {

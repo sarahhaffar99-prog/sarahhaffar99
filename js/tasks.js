@@ -126,6 +126,7 @@ function taskCard(t) {
   const [k,label]=taskPill(t), running=S.timer?.taskId===t.id;
   const when=[t.date&&t.date!==viewDay()?fmtDate(t.date):'', t.time?fmtTime(t.time):'', !t.time&&trackOf(t)==='time'?t.est+' min':'', t.repeat.type!=='none'?'↻':'', t.priority==='urgent'?'Urgent':t.priority==='high'?'High':''].filter(Boolean).join(' · ');
   return `<li class="tcard ${t.doneAt?'done':''}" data-id="${t.id}">
+    <button class="ttick" data-a="task-toggle" data-id="${t.id}" aria-label="${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${t.doneAt?'✓':''}</button>
     <button class="tmain" data-a="task-open" data-id="${t.id}"><small>${esc(t.category)}</small><b>${esc(t.name)}</b><span class="twhen">${icon('clock')} ${esc(when||'Any time')}</span></button>
     <div class="tside">${running?`<button class="trun" data-a="quick-timer" data-id="${t.id}" data-tl="${t.id}">${timerLabel(t)}</button>`:''}<button class="tpill p-${k}" data-a="task-toggle" data-id="${t.id}" aria-label="${label}. ${t.doneAt?'Mark not done':'Mark done'}: ${esc(t.name)}">${label}</button></div></li>`;
 }

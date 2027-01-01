@@ -90,13 +90,12 @@ function widgetSheet() {
 
 // ---------- arranging ----------
 function toolsHTML(w) {
-  const n=WIDGETS[w.key].name;
-  return `<div class="wtools"><button class="grip" data-wgrip="${w.key}" aria-label="Drag ${n}">${icon('grip')}</button>
-    <button data-a="w-move" data-id="${w.key}" data-v="-1" aria-label="Move ${n} earlier">↑</button><button data-a="w-move" data-id="${w.key}" data-v="1" aria-label="Move ${n} later">↓</button>
-    <button data-a="w-toggle" data-id="${w.key}" aria-label="Hide ${n}">✕</button>
-    <span class="sizes">${SIZES.map(s=>`<button class="${w.size===s?'on':''}" aria-pressed="${w.size===s}" data-a="w-size" data-id="${w.key}" data-v="${s}" aria-label="${n}: ${s}">${s[0].toUpperCase()}</button>`).join('')}</span></div>`;
+  const n=WIDGETS[w.key].name, full=w.size!=='small';
+  return `<div class="wtools"><button class="grip" data-wgrip="${w.key}" aria-label="Drag ${n}">${icon('grip')} Move</button>
+    <button data-a="w-size" data-id="${w.key}" data-v="${full?'small':'large'}" aria-label="${n}: make ${full?'half':'full'} width">${full?'Half':'Full'}</button>
+    <button data-a="w-toggle" data-id="${w.key}" aria-label="Hide ${n}">✕</button></div>`;
 }
-const handleHTML = w => `<button class="rsz" data-rsz="${w.key}" aria-label="Resize ${WIDGETS[w.key].name}: drag, or tap to change size">⤡</button>`;
+const handleHTML = w => `<button class="rsz" data-rsz="${w.key}" aria-label="Resize ${WIDGETS[w.key].name}: drag down for taller, sideways for wider">⤡</button>`;
 // Turn on arrange mode without redrawing, so a finger that is already down can keep dragging.
 function enterArrange(grid) {
   arranging=true; grid.classList.add('arranging');
@@ -115,17 +114,22 @@ function wireHome() {
     const rsz=target.closest('[data-rsz]');
     if (!rsz && arranging && target.closest('.wtools button:not(.grip)')) return;
     g={slot,x,y,x0:x,y0:y,touch,drag:false,rsz:rsz?.dataset.rsz};
-    if (g.rsz) return;
+    if (g.rsz) { g.body=$('.wbody',slot); g.h0=g.body.offsetHeight; return; }
     if (target.closest('.grip')) return lift();
     // Small tick and counter buttons must stay plain buttons, even when pressed slowly.
     if (!arranging && target.closest('.qtick,.qname,.item .grow,.tile .round,.prayers button,.faces button,.quick button,.tap,.strip button,.check-btn,.btn,.link')) return;
     g.timer=setTimeout(()=>{ if(!arranging) enterArrange(grid); lift(); },450);
   };
-  const lift=()=>{ if(!g) return; g.drag=true; g.slot.classList.add('dragging'); navigator.vibrate?.(20); };
+  const lift=()=>{ if(!g) return; const r=g.slot.getBoundingClientRect(); g.ox=g.x-r.left; g.oy=g.y-r.top; g.drag=true; g.slot.classList.add('dragging'); navigator.vibrate?.(20); };
+  // the widget you are holding stays under your finger
+  const follow=()=>{ g.slot.style.translate=''; const r=g.slot.getBoundingClientRect(); g.slot.style.translate=`${g.x-g.ox-r.left}px ${g.y-g.oy-r.top}px`; };
   const move=(x,y,e)=>{
     if (!g) return;
     g.x=x; g.y=y;
-    if (g.rsz) { e.preventDefault(); return; }
+    if (g.rsz) { e.preventDefault(); const dx=x-g.x0, dy=y-g.y0; if(!g.resized&&Math.hypot(dx,dy)<8) return; g.resized=true;
+      const w=wslot(g.slot.dataset.key), size=dx>50?'large':dx<-50?'small':w.size;
+      g.size=size; g.slot.classList.remove('small','medium','large'); g.slot.classList.add(size);
+      g.h=Math.max(80,Math.min(700,Math.round((g.h0+dy)/10)*10)); g.slot.style.setProperty('--wh',g.h+'px'); return; }
     if (!g.drag) {
       if (Math.hypot(x-g.x0,y-g.y0)<=10) return;
       clearTimeout(g.timer);
@@ -133,16 +137,20 @@ function wireHome() {
       return;
     }
     e.preventDefault();
-    const over=document.elementFromPoint(x,y)?.closest('.wslot');
-    if (over&&over!==g.slot&&grid.contains(over)) { const all=[...grid.children]; grid.insertBefore(g.slot, all.indexOf(g.slot)<all.indexOf(over)?over.nextSibling:over); }
+    g.slot.style.visibility='hidden'; const over=document.elementFromPoint(x,y)?.closest('.wslot'); g.slot.style.visibility='';
+    if (over!==g.over) g.over=null;
+    if (over&&over!==g.slot&&over!==g.over&&grid.contains(over)) { g.over=over; const all=[...grid.children]; grid.insertBefore(g.slot, all.indexOf(g.slot)<all.indexOf(over)?over.nextSibling:over); }
     if (y<90) scrollBy(0,-12); else if (y>innerHeight-130) scrollBy(0,12);
+    follow();
   };
   const end=cancel=>{
     if (!g) return; const d=g; g=null; clearTimeout(d.timer);
-    if (d.rsz) { const dx=d.x-d.x0, dy=d.y-d.y0, far=Math.abs(dx)>Math.abs(dy)?dx:dy;
-      if (cancel) return; swallowClick=true; setTimeout(()=>swallowClick=false,60); return resizeWidget(d.rsz,far>35?1:far<-35?-1:0); }
+    if (d.rsz) { const w=wslot(d.rsz); swallowClick=true; setTimeout(()=>swallowClick=false,60);
+      if (cancel) return render();
+      if (d.resized) { w.size=d.size; w.h=d.h; } else w.size=w.size==='small'?'large':'small';
+      save(); return render(); }
     if (!d.drag) return;
-    d.slot.classList.remove('dragging'); swallowClick=true; setTimeout(()=>swallowClick=false,350);
+    d.slot.classList.remove('dragging'); d.slot.style.translate=''; swallowClick=true; setTimeout(()=>swallowClick=false,350);
     const order=[...grid.children].map(c=>c.dataset.key), a=S.settings.widgets, moved=order.map(k=>a.find(w=>w.key===k)); let n=0;
     S.settings.widgets=a.map(w=>order.includes(w.key)?moved[n++]:w); save(); render();
   };

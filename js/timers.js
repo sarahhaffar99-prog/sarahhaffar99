@@ -113,24 +113,30 @@ const focusLog = () => S.history.filter(isFocus);
 const focusTotal = () => focusLog().reduce((a,h)=>a+h.minutes,0);
 let focusMore=false;
 const DIAL_C=2*Math.PI*120;
-const dialPos = m => { const a=Math.min(m,60)/60*2*Math.PI; return {cx:150+120*Math.sin(a),cy:150-120*Math.cos(a),dash:Math.min(m,60)/60*DIAL_C+' '+DIAL_C}; };
+// one turn of the ring is an hour; keep turning for more
+const dialPos = m => { const part=m%60||60, a=part/60*2*Math.PI; return {cx:150+120*Math.sin(a),cy:150-120*Math.cos(a),dash:part/60*DIAL_C+' '+DIAL_C}; };
+const dialNum = m => m<60?String(m):Math.floor(m/60)+':'+pad(m%60);
+const dialUnit = m => m<60?(m===1?'minute':'minutes'):m===60?'hour':'hours';
+const QUICK_FOCUS=[15,25,45,60,90,120,180,240];
 function viewFocus() {
   const log=focusLog(), d=dkey(), week=+addDays(parseKey(d),-6);
   const sum=l=>l.reduce((a,h)=>a+h.minutes,0);
   const favs=focusFavs(), p=dialPos(focusDraft);
   return `${S.timer?`<button class="btn primary wide" data-a="go" data-v="#timer">Open the running timer</button>`:''}
   <div class="fdial">
-    <svg id="fdial" viewBox="0 0 300 300" role="slider" tabindex="0" aria-label="Minutes to focus" aria-valuemin="1" aria-valuemax="720" aria-valuenow="${focusDraft}">
+    <svg id="fdial" viewBox="0 0 300 300" role="slider" tabindex="0" aria-label="Minutes to focus" aria-valuemin="1" aria-valuemax="720" aria-valuetext="${spoken(focusDraft)}" aria-valuenow="${focusDraft}">
       <circle class="track" cx="150" cy="150" r="120"/><circle class="fill" cx="150" cy="150" r="120" stroke-dasharray="${p.dash}" transform="rotate(-90 150 150)"/>
       <circle class="knob" cx="${p.cx}" cy="${p.cy}" r="21"/>
-      <text class="num" x="150" y="165">${focusDraft}</text><text class="unit" x="150" y="200">${focusDraft===1?'minute':'minutes'}</text></svg>
-    <div class="fstep"><button class="round" data-a="dial-step" data-v="-1" aria-label="One minute less">−</button><span>Drag the dot</span><button class="round" data-a="dial-step" data-v="1" aria-label="One minute more">+</button></div>
+      <text class="num" x="150" y="165">${dialNum(focusDraft)}</text><text class="unit" x="150" y="200">${dialUnit(focusDraft)}</text></svg>
+    <div class="fstep"><button class="round" data-a="dial-step" data-v="-1" aria-label="One minute less">−</button><span>Go round again<br>for over 1 hour</span><button class="round" data-a="dial-step" data-v="1" aria-label="One minute more">+</button></div>
+    <div class="qfocus" role="group" aria-label="Quick times">${QUICK_FOCUS.map(m=>`<button class="chip ${focusDraft===m?'on':''}" data-a="dial-set" data-v="${m}">${spoken(m)}</button>`).join('')}</div>
+    <button class="link" data-a="focus-long">Type an exact time</button>
     <button class="btn primary wide fstart" data-a="focus" data-v="${focusDraft}">Start</button>
     <h3>Choose your plant</h3>${plantPicker()}
   </div>
   <button class="link center fmore" data-a="focus-more" aria-expanded="${focusMore}">Favorites and history ${focusMore?'▾':'›'}</button>
   ${focusMore?`<div class="card"><h3>Favorites</h3><div class="chips">${favs.map(m=>`<span class="favchip"><button class="chip" data-a="focus" data-v="${m}">★ ${spoken(m)}</button><button class="chip x" data-a="fav-time-del" data-v="${m}" aria-label="Remove favorite ${spoken(m)}">✕</button></span>`).join('')}</div>
-    <button class="btn wide" data-a="fav-time-add">Save ${spoken(focusDraft)} as favorite</button><button class="btn wide" data-a="focus-long">Set a longer time</button></div>
+    <button class="btn wide" data-a="fav-time-add">Save ${spoken(focusDraft)} as favorite</button></div>
   <div class="stats card"><div><b>${spoken(sum(log.filter(h=>dkey(new Date(h.at))===d)))}</b><small>today</small></div><div><b>${spoken(sum(log.filter(h=>h.at>=week)))}</b><small>last 7 days</small></div><div><b>${spoken(sum(log))}</b><small>total</small></div></div>
   ${log.length?`<ul class="list card">${log.slice(0,30).map(h=>`<li class="item"><span class="emoji-sm">${icon('clock')}</span><span class="grow"><b>${spoken(h.minutes)}</b><small>${fmtWhen(h.at)}</small></span><button class="icon-btn" data-a="hist-del" data-id="${h.id}" aria-label="Delete session">${icon('x')}</button></li>`).join('')}</ul>`:'<p class="muted center">Your finished sessions will show here.</p>'}`:''}`;
 }
@@ -140,20 +146,22 @@ function setDial(m) {
   const svg=$('#fdial'); if(!svg) return;
   const p=dialPos(focusDraft), knob=$('.knob',svg);
   $('.fill',svg).setAttribute('stroke-dasharray',p.dash); knob.setAttribute('cx',p.cx); knob.setAttribute('cy',p.cy);
-  $('.num',svg).textContent=focusDraft; $('.unit',svg).textContent=focusDraft===1?'minute':'minutes';
+  $('.num',svg).textContent=dialNum(focusDraft); $('.unit',svg).textContent=dialUnit(focusDraft);
+  svg.setAttribute('aria-valuetext',spoken(focusDraft)); $$('[data-a=dial-set]').forEach(b=>b.classList.toggle('on',+b.dataset.v===focusDraft));
   svg.setAttribute('aria-valuenow',focusDraft);
   $('.fstart').dataset.v=focusDraft;
   const fav=$('[data-a=fav-time-add]'); if(fav) fav.textContent='Save '+spoken(focusDraft)+' as favorite';
 }
 function wireFocus() {
   const svg=$('#fdial'); if(!svg) return;
-  let last=null;
-  const turn=e=>{ const r=svg.getBoundingClientRect(), a=Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY);
-    let m=Math.max(5,Math.round(((a<0?a+2*Math.PI:a)/(2*Math.PI))*12)*5);
-    // stop at the top instead of jumping between 5 and 60
-    if (last!==null && last>=45 && m<=15) m=60; else if (last!==null && last<=15 && m>=45) m=5;
-    last=m; setDial(m); };
-  svg.onpointerdown=e=>{ e.preventDefault(); last=null; svg.setPointerCapture(e.pointerId); turn(e); svg.onpointermove=turn; };
+  let last=null, total=0;
+  const angle=e=>{ const r=svg.getBoundingClientRect(), a=Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY); return a<0?a+2*Math.PI:a; };
+  const show=()=>setDial(Math.max(5,Math.round(total/5)*5));
+  const turn=e=>{ const a=angle(e); let d=a-last; if(d>Math.PI) d-=2*Math.PI; if(d<-Math.PI) d+=2*Math.PI; last=a;
+    total=Math.max(0,Math.min(720,total+d/(2*Math.PI)*60)); show(); };
+  svg.onpointerdown=e=>{ e.preventDefault(); svg.setPointerCapture(e.pointerId); last=angle(e);
+    // a tap picks that spot within the hour you are already on
+    total=Math.floor(Math.max(0,focusDraft-1)/60)*60+(last/(2*Math.PI))*60; show(); svg.onpointermove=turn; };
   svg.onpointerup=svg.onpointercancel=()=>{ svg.onpointermove=null; };
   svg.onkeydown=e=>{ const step={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key]; if(step) { e.preventDefault(); setDial(focusDraft+step); } };
 }

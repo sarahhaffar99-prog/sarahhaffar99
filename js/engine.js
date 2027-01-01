@@ -120,7 +120,7 @@ function scoreActivity(S, a, q, ctx) {
   if (q.want && q.want!=='surprise' && a.types.includes(q.want)) { s+=30; why.push('it’s '+q.want); }
   if (q.mood && a.moods.includes(q.mood)) { s+=18; why.push('suits feeling '+q.mood); }
   const fill=a.mins/q.time; s+=12*Math.min(1,fill); if (fill>=0.6) why.push('uses your '+q.time+' min well');
-  s-=(q.energy-a.energy)*3; if (a.energy===q.energy) why.push('matches your energy');
+  s-=(q.energy-a.energy)*16;   // an activity at your energy level beats a calmer one if (a.energy===q.energy) why.push('matches your energy');
   const gm=goalMatch(S,a); if (gm) { s+=gm.score*9; if (gm.direct) why.push('supports “'+gm.goal.name+'”'); }
   const cat=ctx.cats[a.category]||0; s+=Math.max(-12,Math.min(12,cat*3)); if (cat>1) why.push('you tend to like '+a.category);
   const r=S.ratings[a.id]; if (r!==undefined) s+=r*8;

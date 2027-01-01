@@ -638,6 +638,7 @@ body[data-page=note].timing #pill{bottom:calc(92px + env(safe-area-inset-bottom)
 .fdial text{text-anchor:middle;fill:var(--text)}.fdial .num{font-size:68px;font-weight:700}.fdial .unit{font-size:19px;fill:var(--muted)}
 .fstep{display:flex;justify-content:center;align-items:center;gap:22px;margin:6px 0 18px;color:var(--muted)}.fstep .round{font-size:1.6rem}
 .fstart{min-height:64px;font-size:1.3rem}.fmore{display:block;margin:14px auto;min-height:44px}
+.qfocus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 6px}.qfocus .chip{margin:0;padding:0 2px;min-height:46px;justify-content:center;font-size:.9rem}
 /* growing plant */
 .grow-page{text-align:center}.grow-page .link{display:block;margin:10px auto;min-height:44px}
 .grow-page #clock{display:block;font-size:3.6rem;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -695,3 +696,36 @@ body[data-page=note].timing #pill{bottom:calc(92px + env(safe-area-inset-bottom)
 :root[data-theme][data-accent] .next :is(.btn,.round){background:#fff;color:var(--ongrad)!important}
 /* thin fills need a stronger tone than pastel to stay visible */
 :root[data-theme][data-accent] :is(.bar i,.goal .bar i,.mbar i,.xpbar i,[aria-checked=true] .switch){background:var(--mid)}
+
+/* habit colors: pastel, with a darker edge so every one stands out */
+.swatch span{box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
+:root .check-btn.habit{border:4px solid var(--hc);box-shadow:0 0 0 1.5px rgba(0,0,0,.28)}
+:root .check-btn.habit.on,:root .week .day.done span,:root .month .day.done{background:var(--hc);color:#211a26;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
+/* one-tap tick on every task */
+.tcard .ttick{flex:none;width:36px;height:36px;border-radius:50%;border:2.5px solid var(--accent);background:var(--card);color:var(--ongrad,#3a1446);font-size:1.1rem;font-weight:700;padding:0;align-self:center;margin-right:10px;position:relative}
+.tcard .ttick::after{content:"";position:absolute;inset:-8px}
+.tcard.done .ttick{background:var(--grad);border-color:transparent}
+
+/* note cards: delete button, and pictures side by side */
+.nwrap{position:relative;min-width:0;display:flex;flex-direction:column}
+.ndel{position:absolute;top:-6px;right:-4px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--solid);color:var(--text);display:grid;place-items:center;padding:0;box-shadow:0 3px 8px rgba(0,0,0,.18)}
+.ndel .ic{width:18px;height:18px}.epill .ic{width:20px;height:20px}
+#nbody div:has(>img+img){display:flex;gap:6px;align-items:flex-start}
+#nbody div:has(>img+img)>img{flex-basis:0;width:0!important;min-width:0}
+#imgbar{flex-wrap:wrap}
+/* planner: time on the left, drag handle on the right */
+.prow{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 6px 8px 10px;border-radius:18px;background:var(--soft);list-style:none;min-height:64px}
+.prow.free{background:none;border:2px dashed var(--line);min-height:48px;opacity:.75}.prow.dragging{opacity:.9;transform:scale(1.03);box-shadow:0 10px 24px rgba(0,0,0,.2);position:relative;z-index:3}
+.ptime{display:flex;flex-direction:column;flex:none;width:68px;font-size:.85rem}.ptime small{color:var(--muted)}
+.pmain{display:flex;flex-direction:column;flex:1;min-width:0;border:0;background:none;color:inherit;text-align:left;padding:4px 0;overflow-wrap:anywhere}.pmain small{color:var(--muted);font-size:.8rem}
+.phandle{flex:none;width:48px;height:48px;border:0;border-radius:14px;background:var(--card);color:var(--text);touch-action:none;cursor:grab;display:grid;place-items:center}
+/* widgets while arranging */
+.wslot[style*="--wh"] .wbody{display:flex;flex-direction:column;min-height:var(--wh)}.wslot[style*="--wh"] .wbody>:first-child{flex:1}
+.arranging .wbody .card{margin-top:0;margin-bottom:0}
+.arranging .wtools{flex-wrap:nowrap;gap:6px;padding:2px 2px 8px}
+.arranging .wtools button{min-height:44px;padding:0 8px;min-width:44px;font-size:.85rem;white-space:nowrap}
+.arranging .wtools .grip{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;cursor:grab}
+.arranging .wslot.small .wtools{flex-wrap:wrap}.arranging .wslot.small .wtools .grip{flex-basis:100%}
+.arranging .wslot{transition:border-color .15s}.arranging .wslot.dragging{opacity:.95;z-index:20;box-shadow:0 18px 40px rgba(0,0,0,.28);background:var(--bg)}
+/* half-width widgets: keep words on one line where possible */
+@media(max-width:600px){.wslot.small .card.w{padding:12px}.wslot.small .card.w .item{gap:8px;padding-left:0;padding-right:0}.wslot.small .card.w .check-btn{width:26px;height:26px;min-width:26px;flex:none}.wslot.small .card.w .item b{font-size:.85rem;font-weight:600}.wslot.small .card.w .item .btn{display:none}}

@@ -1,6 +1,45 @@
 // name|minutes|energy 1-4|i/o/e|types p f r c e o s|moods B T C M S R Q X|materials ($=may cost)|description|steps
 const RAW = `
 #Everyday
+Deep clean one room|45|4|i|p|BMX|Cleaning supplies|Put some energy into it.|Put on music;Clear the floor and surfaces;Wipe, sweep and reset
+Reorganize your closet|40|3|i|pc|BMX|Your clothes|Find what you forgot you had.|Take out one section;Sort keep, donate and toss;Put it back neatly
+Wash the car|30|4|o|fp|BMX|Bucket, soap and sponge|Move and see results.|Rinse;Scrub top to bottom;Rinse and dry
+Vacuum the whole house|25|3|i|p|BMX|Vacuum|One loud, fast win.|Pick up things on the floor;Vacuum room by room;Put the vacuum away
+Rearrange your room|45|4|i|pc|CBMX||A fresh layout feels new.|Pick one change;Clear the path;Move things and tidy
+Pull weeds or water the garden|25|3|o|p|BMXS|Gloves or a hose|Fresh air and a useful job.|Pick one area;Work until it is done;Put tools back
+#Health & fitness
+Go for a run|25|4|o|o|BXMS|Running shoes|Burn off the restlessness.|Warm up by walking;Run at a pace you can talk at;Cool down
+Do a 15-minute circuit workout|15|4|e|r|BXMS||Quick and sweaty.|Warm up;Do squats, lunges and planks in rounds;Stretch
+Jump rope|10|4|e|f|BXS|Jump rope|Short and tough.|Warm up;Jump 30 seconds and rest 30;Repeat
+Dance workout|20|4|i|f|BXS|Music or a video|Exercise that feels like fun.|Pick a playlist;Move the whole time;Cool down
+Shoot hoops|30|4|o|f|BXMS|Basketball and hoop|Practice while you move.|Warm up;Shoot from five spots;Finish with ten free throws
+Sprint intervals|15|4|o|o|XMB|Running shoes|Fast bursts, big effort.|Warm up well;Sprint 20 seconds and walk 60;Repeat six times
+Tennis footwork drills|20|4|e|o|BXMQ|A little space|Get quicker on court.|Warm up;Side shuffles and split steps;Rest and repeat
+Swim some laps|40|4|e|f|XBSQ|Pool and swimsuit$|A full body reset.|Warm up;Swim steady laps;Cool down
+Do a yoga flow|20|3|e|r|TSMQ|Mat or towel|Move and breathe.|Warm up;Flow through a few poses;Rest for a minute
+Power walk somewhere new|30|3|o|ro|BXSTR|Comfortable shoes|Faster than a stroll.|Pick a route;Walk briskly;Stretch after
+#Outdoors
+Go on a hike|60|4|o|fo|BXQC|Water and good shoes|A real adventure.|Tell someone where you are going;Bring water;Enjoy the view
+Play frisbee or catch|30|3|o|sf|BXS|Frisbee or ball|Easy fun with someone.|Find a person;Find open space;Play
+Play soccer in the yard|30|4|o|sf|BXS|Soccer ball|Run around and laugh.|Find players;Set two goals;Play
+Try a photo scavenger hunt|30|3|o|fc|BCXQ|Phone camera|Walk with a mission.|Write five things to find;Go look;Pick your best shot
+#Creativity
+Learn a dance routine|30|3|i|fc|BCXQ|Music and a video|Something to show off.|Pick a short routine;Learn it in parts;Run it all the way through
+Film a short video|40|3|e|cf|BCXQ|Phone|Direct your own mini movie.|Plan three shots;Film them;Put them together
+Build something from cardboard|45|3|i|cf|BCX|Cardboard, tape and scissors|Big and hands-on.|Decide what to make;Cut and tape;Decorate it
+#Social
+Play an active game with family|30|3|e|sf|BXSR|People at home|Get everyone moving.|Pick a game;Explain the rules;Play a few rounds
+Help someone with a big chore|30|3|e|sp|BMSX||Energy well spent.|Ask who needs help;Do it together;Tidy up
+Walk the dog the long way|30|3|o|ro|BSRX|Dog and leash|Both of you will be happier.|Bring water;Take a new route;Play a little
+#School
+Study while pacing with flashcards|20|3|e|e|MXQ|Flashcards|Move and memorize.|Pick one deck;Walk as you quiz yourself;Redo the misses
+Take a timed practice test|45|4|i|e|MQ|A practice test|Use your sharpest energy.|Set a timer;Work without your phone;Check the answers
+Teach a topic out loud|20|3|i|ep|MQC|Your notes|If you can teach it, you know it.|Pick a topic;Explain it standing up;Note what was shaky
+#Games & challenges
+Do a 100-rep challenge|15|4|e|f|BXM||Split it up and finish it.|Pick four moves;Do 25 of each;Rest when you need
+Make an obstacle course|30|4|e|fc|BXC|Chairs, pillows and tape|Build it, then beat it.|Set it up safely;Time yourself;Try to beat your time
+Ten-minute speed clean race|10|4|i|fp|BXMR|A timer|Beat the clock.|Set ten minutes;Clean as fast as you can;Count what you finished
+#Everyday
 Clean your room|20|2|i|p|BMXS||A fresh room feels good.|Pick up things on the floor;Put dirty clothes in the hamper;Put five things back where they live
 Clear off a table|10|1|i|p|BTMX||One clean surface.|Throw away trash;Put things back;Wipe it down
 Clean your desk|15|1|i|p|BMSX||Make space to think.|Clear everything off;Wipe it;Put back only what you use
